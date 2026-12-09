@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { getBogotaIsoWeekKey, resolveBarberEntitlement } from '@familia1969/shared-domain';
+import { getBogotaIsoWeekKey, resolveBarberEntitlement } from '../../shared';
 import { getEnv } from '../../config/env';
 import { createTenantClient, getVerifiedWorkerServiceClient } from '../../database/supabase';
 import { WhatsAppCloudAdapter } from '../whatsapp/cloud.adapter';

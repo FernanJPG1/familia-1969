@@ -1,4 +1,4 @@
-import { PLANS, normalizeMrrCop } from '@familia1969/shared-domain';
+import { PLANS, normalizeMrrCop } from '../shared';
 import { Request, Response } from 'express';
 import { getAdminEnv } from '../config/env';
 import { AdminRequest, getAdminServiceDb } from '../middlewares/admin-auth';

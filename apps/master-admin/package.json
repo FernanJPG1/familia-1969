@@ -4,8 +4,8 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "build": "tsc && node -e \"const fs=require('fs'),p=require('path');fs.mkdirSync('public/css',{recursive:true});fs.copyFileSync('../../packages/shared-domain/src/tokens.css','public/css/tokens.css');\"",
-    "vercel-build": "pnpm run build && node -e \"const fs=require('fs'),p=require('path');const dest=p.resolve('node_modules/@familia1969/shared-domain');fs.rmSync(dest,{recursive:true,force:true});fs.mkdirSync(p.join(dest,'dist'),{recursive:true});fs.copyFileSync('../../packages/shared-domain/package.json',p.join(dest,'package.json'));fs.cpSync('../../packages/shared-domain/dist',p.join(dest,'dist'),{recursive:true});\"",
+    "build": "tsc && node -e \"const fs=require('fs');fs.mkdirSync('public/css',{recursive:true});fs.copyFileSync('../../packages/shared-domain/src/tokens.css','public/css/tokens.css');\"",
+    "vercel-build": "pnpm run build",
     "typecheck": "tsc --noEmit",
     "start": "node dist/api/index.js"
   },

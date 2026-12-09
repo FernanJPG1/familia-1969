@@ -1,4 +1,4 @@
-import { getBogotaIsoWeekKey } from '@familia1969/shared-domain';
+import { getBogotaIsoWeekKey } from '../../shared';
 import { createTenantClient } from '../../database/supabase';
 
 export async function listBarberAppointments(accessToken: string, barberId: string, fromIso?: string, toIso?: string) {

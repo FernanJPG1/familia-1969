@@ -1,4 +1,4 @@
-import { POLICY_VERSION } from '@familia1969/shared-domain';
+import { POLICY_VERSION } from '../../shared';
 import { Request, Response } from 'express';
 import { getEnv } from '../../config/env';
 import { createTenantClient } from '../../database/supabase';
