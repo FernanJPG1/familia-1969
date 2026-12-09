@@ -1,6 +1,55 @@
 import crypto from 'node:crypto';
 import { getBogotaIsoWeekKey, resolveBarberEntitlement } from '@familia1969/shared-domain';
-import { createTenantClient } from '../../database/supabase';
+import { getEnv } from '../../config/env';
+import { createTenantClient, getVerifiedWorkerServiceClient } from '../../database/supabase';
+import { WhatsAppCloudAdapter } from '../whatsapp/cloud.adapter';
+
+const pendingOtpStore = new Map<string, { code: string; expiresAt: number }>();
+
+function slugifyShopName(name: string): string {
+  const base = name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+  return `${base || 'barberia'}-${crypto.randomBytes(2).toString('hex')}`;
+}
+
+export async function createBarberProfile(
+  accessToken: string,
+  barberId: string,
+  email: string,
+  input: { display_name: string; shop_name: string; public_phone: string }
+) {
+  const db = createTenantClient(accessToken);
+  const slug = slugifyShopName(input.shop_name);
+
+  const { data: barber, error } = await db
+    .from('barbers')
+    .insert({
+      id: barberId,
+      email,
+      slug,
+      display_name: input.display_name.trim(),
+      shop_name: input.shop_name.trim(),
+      public_phone: input.public_phone.trim(),
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+
+  const serviceDb = getVerifiedWorkerServiceClient();
+  await serviceDb.from('barber_whatsapp_channels').upsert({
+    barber_id: barberId,
+    mode: 'SHARED_PLATFORM',
+    connection_status: 'SHARED_PLATFORM',
+  });
+
+  return barber;
+}
 
 export async function getBarberProfileAndQuota(accessToken: string, barberId: string) {
   const db = createTenantClient(accessToken);
@@ -76,4 +125,72 @@ export async function recordBarberConsent(
     consent_ip_hash: ipHash,
   });
   if (error) throw error;
+}
+
+export async function sendVerificationCode(
+  barberId: string,
+  channel: 'email' | 'whatsapp',
+  target: string
+): Promise<{ sent: boolean; channel: string }> {
+  const env = getEnv();
+  const code = String(crypto.randomInt(100000, 999999));
+  pendingOtpStore.set(`${barberId}:${channel}`, {
+    code,
+    expiresAt: Date.now() + 10 * 60_000,
+  });
+
+  if (channel === 'email') {
+    if (!env.RESEND_API_KEY) {
+      throw new Error('EMAIL_PROVIDER_NOT_CONFIGURED');
+    }
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: 'FAMILIA 1969 <noreply@familia1969.com>',
+        to: [target],
+        subject: `Tu código de verificación FAMILIA 1969: ${code}`,
+        html: `<p>Tu código de verificación es: <strong>${code}</strong>. Expira en 10 minutos.</p>`,
+      }),
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new Error(`RESEND_ERROR: ${txt}`);
+    }
+    return { sent: true, channel };
+  }
+
+  if (!env.META_SYSTEM_USER_TOKEN || !env.PLATFORM_SHARED_WA_PHONE_ID) {
+    throw new Error('WHATSAPP_PROVIDER_NOT_CONFIGURED');
+  }
+  const adapter = new WhatsAppCloudAdapter();
+  const normalizedPhone = target.replace(/\D/g, '');
+  const waTarget = normalizedPhone.startsWith('57') ? normalizedPhone : `57${normalizedPhone}`;
+  await adapter.sendText(
+    env.PLATFORM_SHARED_WA_PHONE_ID,
+    env.META_SYSTEM_USER_TOKEN,
+    waTarget,
+    `Tu código de verificación FAMILIA 1969 es: ${code}. Expira en 10 minutos.`
+  );
+  return { sent: true, channel };
+}
+
+export function confirmVerificationCode(
+  barberId: string,
+  channel: 'email' | 'whatsapp',
+  code: string
+): boolean {
+  const key = `${barberId}:${channel}`;
+  const record = pendingOtpStore.get(key);
+  if (!record || record.expiresAt < Date.now()) {
+    return false;
+  }
+  if (record.code !== code.trim()) {
+    return false;
+  }
+  pendingOtpStore.delete(key);
+  return true;
 }

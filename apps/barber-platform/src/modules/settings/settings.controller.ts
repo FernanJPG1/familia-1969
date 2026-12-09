@@ -1,10 +1,14 @@
 import { POLICY_VERSION } from '@familia1969/shared-domain';
 import { Request, Response } from 'express';
 import { getEnv } from '../../config/env';
+import { createTenantClient } from '../../database/supabase';
 import { AuthenticatedRequest } from '../../middlewares/auth.middleware';
 import {
+  confirmVerificationCode,
+  createBarberProfile,
   getBarberProfileAndQuota,
   recordBarberConsent,
+  sendVerificationCode,
   updateBarberSettings,
 } from './settings.service';
 
@@ -31,6 +35,27 @@ export async function getSettingsHandler(req: AuthenticatedRequest, res: Respons
   res.status(200).json(profile);
 }
 
+export async function postProfileHandler(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const client = createTenantClient(req.accessToken!);
+  const { data: userData } = await client.auth.getUser(req.accessToken!);
+  const email = userData.user?.email ?? '';
+  const { display_name, shop_name, public_phone } = req.body as {
+    display_name: string;
+    shop_name: string;
+    public_phone: string;
+  };
+  if (!display_name?.trim() || !shop_name?.trim()) {
+    res.status(400).json({ error: 'DISPLAY_NAME_AND_SHOP_NAME_REQUIRED' });
+    return;
+  }
+  const barber = await createBarberProfile(req.accessToken!, req.barberId!, email, {
+    display_name,
+    shop_name,
+    public_phone: public_phone ?? '',
+  });
+  res.status(201).json({ barber });
+}
+
 export async function patchSettingsHandler(req: AuthenticatedRequest, res: Response): Promise<void> {
   const updated = await updateBarberSettings(req.accessToken!, req.barberId!, req.body);
   res.status(200).json({ barber: updated });
@@ -40,4 +65,33 @@ export async function postConsentHandler(req: AuthenticatedRequest, res: Respons
   const policyVersion = String((req.body as { policy_version?: string })?.policy_version ?? POLICY_VERSION);
   await recordBarberConsent(req.accessToken!, req.barberId!, policyVersion, req.ip ?? '');
   res.status(201).json({ ok: true, policyVersion });
+}
+
+export async function postSendVerificationHandler(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const { channel, target } = req.body as { channel: 'email' | 'whatsapp'; target: string };
+  if ((channel !== 'email' && channel !== 'whatsapp') || !target?.trim()) {
+    res.status(400).json({ error: 'CHANNEL_AND_TARGET_REQUIRED' });
+    return;
+  }
+  try {
+    const result = await sendVerificationCode(req.barberId!, channel, target.trim());
+    res.status(200).json(result);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'VERIFICATION_SEND_FAILED';
+    res.status(503).json({ error: msg });
+  }
+}
+
+export async function postConfirmVerificationHandler(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const { channel, code } = req.body as { channel: 'email' | 'whatsapp'; code: string };
+  if ((channel !== 'email' && channel !== 'whatsapp') || !code?.trim()) {
+    res.status(400).json({ error: 'CHANNEL_AND_CODE_REQUIRED' });
+    return;
+  }
+  const ok = confirmVerificationCode(req.barberId!, channel, code);
+  if (!ok) {
+    res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
+    return;
+  }
+  res.status(200).json({ verified: true, channel });
 }

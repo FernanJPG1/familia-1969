@@ -7,8 +7,10 @@ import { initBilling } from './billing.js';
 const themeBtn = document.getElementById('themeToggleBtn');
 const logoutBtn = document.getElementById('logoutBtn');
 const authSection = document.getElementById('authSection');
+const onboardingSection = document.getElementById('onboardingSection');
 const workspaceSection = document.getElementById('workspaceSection');
 const authMsg = document.getElementById('authMsg');
+const onboardingMsg = document.getElementById('onboardingMsg');
 
 themeBtn?.addEventListener('click', () => {
   const isDay = document.documentElement.getAttribute('data-theme') === 'daylight';
@@ -29,13 +31,13 @@ async function bootstrap() {
   async function loadWorkspace(session) {
     if (!session) {
       authSection.classList.remove('hidden');
+      onboardingSection.classList.add('hidden');
       workspaceSection.classList.add('hidden');
       logoutBtn.classList.add('hidden');
       return;
     }
 
     authSection.classList.add('hidden');
-    workspaceSection.classList.remove('hidden');
     logoutBtn.classList.remove('hidden');
 
     const token = session.access_token;
@@ -44,9 +46,32 @@ async function bootstrap() {
     });
 
     if (settingsRes.status === 404) {
-      authMsg.textContent = 'Completa tu registro inicial para crear tu perfil de barbería.';
+      onboardingSection.classList.remove('hidden');
+      workspaceSection.classList.add('hidden');
+      document.getElementById('createProfileBtn').onclick = async () => {
+        const display_name = document.getElementById('displayNameInput').value.trim();
+        const shop_name = document.getElementById('shopNameInput').value.trim();
+        const public_phone = document.getElementById('publicPhoneInput').value.trim();
+        const createRes = await fetch('/api/barber/profile', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ display_name, shop_name, public_phone }),
+        });
+        if (!createRes.ok) {
+          const err = await createRes.json();
+          onboardingMsg.textContent = err.error || 'Error creando perfil';
+          return;
+        }
+        await loadWorkspace(session);
+      };
       return;
     }
+
+    onboardingSection.classList.add('hidden');
+    workspaceSection.classList.remove('hidden');
 
     const profile = await settingsRes.json();
     document.getElementById('shopTitle').textContent = profile.barber.shop_name;

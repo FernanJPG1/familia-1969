@@ -1,3 +1,4 @@
+import path from 'node:path';
 import express, { Request, Response } from 'express';
 import { requireBarberAuth } from './middlewares/auth.middleware';
 import { createAppCorsMiddleware, securityHeadersMiddleware } from './middlewares/security.middleware';
@@ -27,7 +28,10 @@ import {
   getPublicConfigHandler,
   getSettingsHandler,
   patchSettingsHandler,
+  postConfirmVerificationHandler,
   postConsentHandler,
+  postProfileHandler,
+  postSendVerificationHandler,
 } from './modules/settings/settings.controller';
 import {
   handleMetaWebhookChallenge,
@@ -59,8 +63,11 @@ export function createBarberApp() {
 
   // Authenticated barber routes (RLS-scoped)
   app.get('/api/barber/settings', requireBarberAuth, getSettingsHandler);
+  app.post('/api/barber/profile', requireBarberAuth, postProfileHandler);
   app.patch('/api/barber/settings', requireBarberAuth, patchSettingsHandler);
   app.post('/api/barber/consent', requireBarberAuth, postConsentHandler);
+  app.post('/api/barber/verify/send', requireBarberAuth, postSendVerificationHandler);
+  app.post('/api/barber/verify/confirm', requireBarberAuth, postConfirmVerificationHandler);
 
   app.get('/api/barber/appointments', requireBarberAuth, getAppointmentsHandler);
   app.post('/api/barber/appointments', requireBarberAuth, createAppointmentHandler);
@@ -74,6 +81,12 @@ export function createBarberApp() {
   app.post('/api/billing/checkout-session', requireBarberAuth, createCheckoutSession);
   app.post('/api/billing/payment-sources', requireBarberAuth, savePaymentSource);
   app.post('/api/billing/auto-renewal/cancel', requireBarberAuth, cancelAutoRenewal);
+
+  // Static files fallback for local development
+  const publicDir = path.resolve(process.cwd(), 'public');
+  app.use(express.static(publicDir));
+  app.get('/app', (_req: Request, res: Response) => res.sendFile(path.join(publicDir, 'app.html')));
+  app.get('/privacidad', (_req: Request, res: Response) => res.sendFile(path.join(publicDir, 'privacidad.html')));
 
   // Strict bundle/route isolation: unknown paths always return 404 here
   app.use((_req: Request, res: Response) => {
