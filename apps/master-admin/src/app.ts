@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import cors from 'cors';
 import express, { Request, Response } from 'express';
@@ -34,7 +35,8 @@ export function createMasterAdminApp() {
   app.post('/api/admin/vip-seats', requireMasterAdmin, postVipSeat);
   app.get('/api/admin/audit-logs', requireMasterAdmin, getAdminAuditLogs);
 
-  const publicDir = path.resolve(process.cwd(), 'public');
+  const candidatePublic = path.resolve(__dirname, '..', 'public');
+  const publicDir = fs.existsSync(candidatePublic) ? candidatePublic : path.resolve(process.cwd(), 'public');
   app.use(express.static(publicDir));
   app.get('/', (_req: Request, res: Response) => res.sendFile(path.join(publicDir, 'index.html')));
 

@@ -16,10 +16,5 @@
         { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" }
       ]
     }
-  ],
-  "rewrites": [
-    { "source": "/app", "destination": "/public/app.html" },
-    { "source": "/privacidad", "destination": "/public/privacidad.html" },
-    { "source": "/", "destination": "/public/index.html" }
   ]
 }

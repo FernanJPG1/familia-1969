@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import express, { Request, Response } from 'express';
 import { requireBarberAuth } from './middlewares/auth.middleware';
@@ -83,7 +84,8 @@ export function createBarberApp() {
   app.post('/api/billing/auto-renewal/cancel', requireBarberAuth, cancelAutoRenewal);
 
   // Static files fallback for local development and Vercel Express routing
-  const publicDir = path.resolve(process.cwd(), 'public');
+  const candidatePublic = path.resolve(__dirname, '..', 'public');
+  const publicDir = fs.existsSync(candidatePublic) ? candidatePublic : path.resolve(process.cwd(), 'public');
   app.use(express.static(publicDir));
   app.get('/', (_req: Request, res: Response) => res.sendFile(path.join(publicDir, 'index.html')));
   app.get('/app', (_req: Request, res: Response) => res.sendFile(path.join(publicDir, 'app.html')));
