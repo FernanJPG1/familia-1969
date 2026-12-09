@@ -4,7 +4,6 @@
   "private": true,
   "description": "FAMILIA 1969 — Multi-tenant B2B Barber SaaS & Isolated Master Admin",
   "license": "UNLICENSED",
-  "packageManager": "pnpm@12.18.0",
   "scripts": {
     "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck",
