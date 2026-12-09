@@ -15,6 +15,9 @@ export function createTenantClient(accessToken: string): SupabaseClient {
 
 export function getVerifiedWorkerServiceClient(): SupabaseClient {
   const env = getEnv();
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error('Missing required environment variable: SUPABASE_SERVICE_ROLE_KEY');
+  }
   return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

@@ -48,7 +48,7 @@ export function getEnv(): BarberPlatformEnv {
   cachedEnv = {
     SUPABASE_URL: requireString('SUPABASE_URL', 'https://dtupdahfpbbijoxotuwq.supabase.co'),
     SUPABASE_ANON_KEY: requireString('SUPABASE_ANON_KEY'),
-    SUPABASE_SERVICE_ROLE_KEY: requireString('SUPABASE_SERVICE_ROLE_KEY'),
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
     APP_BASE_URL: requireString('APP_BASE_URL', 'https://familia1969.com'),
     BILLING_CHECKOUT_ENABLED: process.env.BILLING_CHECKOUT_ENABLED === 'true',
     WOMPI_PUBLIC_KEY: process.env.WOMPI_PUBLIC_KEY ?? '',
