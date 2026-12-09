@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRedactedLogger } from '@familia1969/shared-domain';
 import { decodeJwtAal } from '../apps/master-admin/src/middlewares/admin-auth';
-import { createBarberApp } from '../apps/barber-platform/api/index';
+import { createBarberApp } from '../apps/barber-platform/src/app';
 
 describe('Admin isolation, MFA enforcement, and log redaction', () => {
   it('extracts aal claim from JWT and detects missing aal2', () => {
