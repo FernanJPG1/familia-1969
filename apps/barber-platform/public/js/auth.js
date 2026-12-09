@@ -72,6 +72,15 @@ async function bootstrap() {
       headers: { Authorization: `Bearer ${token}` },
     });
 
+    if (settingsRes.status === 401) {
+      await supabase.auth.signOut();
+      showAuthView(urlMode === 'register' ? 'register' : 'login');
+      onboardingSection.classList.add('hidden');
+      workspaceSection.classList.add('hidden');
+      logoutBtn.classList.add('hidden');
+      return;
+    }
+
     if (settingsRes.status === 404) {
       onboardingSection.classList.remove('hidden');
       workspaceSection.classList.add('hidden');
@@ -94,6 +103,13 @@ async function bootstrap() {
         }
         await loadWorkspace(session);
       };
+      return;
+    }
+
+    if (!settingsRes.ok) {
+      const errBody = await settingsRes.json().catch(() => ({}));
+      loginMsg.textContent = errBody.error || 'Error cargando tu perfil.';
+      showAuthView('login');
       return;
     }
 
