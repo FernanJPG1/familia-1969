@@ -27,11 +27,21 @@
   <main class="container">
     <section id="adminLoginCard" class="card" style="max-width:440px;margin:28px auto;">
       <h2 style="margin-bottom:12px;">Acceso Master Admin (MFA Obligatorio)</h2>
-      <input id="adminEmail" class="input" type="email" placeholder="Correo autorizado" />
+      <input id="adminEmail" class="input" type="email" placeholder="Correo autorizado (ej. fernanscr@gmail.com)" />
       <input id="adminPass" class="input" type="password" placeholder="Contraseña" />
-      <input id="adminTotp" class="input" type="text" placeholder="Código TOTP 6 dígitos (si ya enrolado)" />
-      <button id="adminLoginBtn" class="btn" type="button">Ingresar con MFA</button>
+      <input id="adminTotp" class="input" type="text" placeholder="Código TOTP 6 dígitos (déjalo vacío la primera vez)" />
+      <button id="adminLoginBtn" class="btn" type="button">Ingresar</button>
       <p id="adminMsg" style="margin-top:12px;color:var(--text-secondary);font-size:0.9rem;"></p>
+    </section>
+
+    <section id="mfaSetupCard" class="card hidden" style="max-width:460px;margin:28px auto;">
+      <h2 style="margin-bottom:8px;">Configura / Verifica tu MFA (TOTP)</h2>
+      <p id="mfaHint" style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:12px;"></p>
+      <div id="mfaQrWrap" class="hidden" style="background:#fff;padding:12px;border-radius:8px;width:fit-content;margin:10px auto;"></div>
+      <p id="mfaSecretText" style="font-size:0.82rem;color:var(--text-secondary);word-break:break-all;margin-bottom:12px;"></p>
+      <input id="mfaVerifyCode" class="input" type="text" placeholder="Código de 6 dígitos de tu Authenticator" />
+      <button id="mfaVerifyBtn" class="btn" type="button">Verificar y entrar al Panel</button>
+      <p id="mfaMsg" style="margin-top:10px;color:#FCA5A5;font-size:0.9rem;"></p>
     </section>
 
     <section id="adminDashboard" class="hidden">

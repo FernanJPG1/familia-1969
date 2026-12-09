@@ -7,6 +7,7 @@ async function init() {
 
   const msg = document.getElementById('adminMsg');
   const loginCard = document.getElementById('adminLoginCard');
+  const mfaCard = document.getElementById('mfaSetupCard');
   const dash = document.getElementById('adminDashboard');
   const logoutBtn = document.getElementById('adminLogoutBtn');
 
@@ -21,6 +22,7 @@ async function init() {
     }
     const data = await res.json();
     loginCard.classList.add('hidden');
+    mfaCard.classList.add('hidden');
     dash.classList.remove('hidden');
     logoutBtn.classList.remove('hidden');
 
@@ -68,7 +70,64 @@ async function init() {
     `;
   }
 
+  async function ensureMfaAndLoad(session) {
+    const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalData?.currentLevel === 'aal2') {
+      await loadOverview(session.access_token);
+      return;
+    }
+
+    loginCard.classList.add('hidden');
+    mfaCard.classList.remove('hidden');
+    logoutBtn.classList.remove('hidden');
+
+    const { data: factors } = await supabase.auth.mfa.listFactors();
+    let factorId = factors?.totp?.[0]?.id;
+
+    if (!factorId) {
+      const { data: enrolled, error: enrollErr } = await supabase.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: 'FAMILIA1969 Admin',
+      });
+      if (enrollErr) {
+        document.getElementById('mfaMsg').textContent = enrollErr.message;
+        return;
+      }
+      factorId = enrolled.id;
+      document.getElementById('mfaHint').textContent =
+        'Escanea este código QR con Google Authenticator o Authy y escribe el código de 6 dígitos:';
+      const qrWrap = document.getElementById('mfaQrWrap');
+      qrWrap.innerHTML = `<img src="${enrolled.totp.qr_code}" alt="QR MFA" style="width:180px;height:180px;" />`;
+      qrWrap.classList.remove('hidden');
+      document.getElementById('mfaSecretText').textContent = `Clave manual: ${enrolled.totp.secret}`;
+    } else {
+      document.getElementById('mfaHint').textContent =
+        'Ingresa el código de 6 dígitos de tu app Authenticator para activar la sesión aal2:';
+    }
+
+    document.getElementById('mfaVerifyBtn').onclick = async () => {
+      const code = document.getElementById('mfaVerifyCode').value.trim();
+      const { data: challenge, error: chErr } = await supabase.auth.mfa.challenge({ factorId });
+      if (chErr) {
+        document.getElementById('mfaMsg').textContent = chErr.message;
+        return;
+      }
+      const { error: verErr } = await supabase.auth.mfa.verify({
+        factorId,
+        challengeId: challenge.id,
+        code,
+      });
+      if (verErr) {
+        document.getElementById('mfaMsg').textContent = verErr.message;
+        return;
+      }
+      const { data: refreshed } = await supabase.auth.getSession();
+      await loadOverview(refreshed.session.access_token);
+    };
+  }
+
   document.getElementById('adminLoginBtn')?.addEventListener('click', async () => {
+    msg.textContent = '';
     const email = document.getElementById('adminEmail').value.trim();
     const password = document.getElementById('adminPass').value;
     const code = document.getElementById('adminTotp').value.trim();
@@ -84,16 +143,23 @@ async function init() {
     if (totpFactor && code) {
       const { data: challenge } = await supabase.auth.mfa.challenge({ factorId: totpFactor.id });
       await supabase.auth.mfa.verify({ factorId: totpFactor.id, challengeId: challenge.id, code });
+      const { data: refreshed } = await supabase.auth.getSession();
+      await loadOverview(refreshed.session.access_token);
+      return;
     }
 
-    const { data: refreshed } = await supabase.auth.getSession();
-    await loadOverview(refreshed.session.access_token);
+    await ensureMfaAndLoad(data.session);
   });
 
   logoutBtn?.addEventListener('click', async () => {
     await supabase.auth.signOut();
     location.reload();
   });
+
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) {
+    await ensureMfaAndLoad(session);
+  }
 }
 
 init();

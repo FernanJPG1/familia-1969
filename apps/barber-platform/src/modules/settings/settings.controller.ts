@@ -8,6 +8,7 @@ import {
   createBarberProfile,
   getBarberProfileAndQuota,
   recordBarberConsent,
+  registerNewBarberWithProfile,
   sendVerificationCode,
   updateBarberSettings,
 } from './settings.service';
@@ -24,6 +25,47 @@ export function getPublicConfigHandler(_req: Request, res: Response): void {
     sharedWhatsappE164: env.PLATFORM_SHARED_WA_E164,
     policyVersion: POLICY_VERSION,
   });
+}
+
+export async function postAuthRegisterHandler(req: Request, res: Response): Promise<void> {
+  const { email, password, display_name, shop_name, public_phone, consent_accepted, policy_version } = req.body as {
+    email?: string;
+    password?: string;
+    display_name?: string;
+    shop_name?: string;
+    public_phone?: string;
+    consent_accepted?: boolean;
+    policy_version?: string;
+  };
+
+  if (!consent_accepted) {
+    res.status(400).json({ error: 'Debes aceptar la Política de Privacidad (Ley 1581 de 2012).' });
+    return;
+  }
+  if (!email?.trim() || !password || password.length < 6) {
+    res.status(400).json({ error: 'Ingresa un correo válido y una contraseña de al menos 6 caracteres.' });
+    return;
+  }
+  if (!display_name?.trim() || !shop_name?.trim()) {
+    res.status(400).json({ error: 'Ingresa tu nombre y el nombre de tu barbería.' });
+    return;
+  }
+
+  try {
+    const barber = await registerNewBarberWithProfile({
+      email,
+      password,
+      display_name,
+      shop_name,
+      public_phone: public_phone ?? '',
+      policy_version: policy_version ?? POLICY_VERSION,
+      ip: req.ip ?? '',
+    });
+    res.status(201).json({ ok: true, barber });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Error creando la cuenta';
+    res.status(400).json({ error: msg });
+  }
 }
 
 export async function getSettingsHandler(req: AuthenticatedRequest, res: Response): Promise<void> {

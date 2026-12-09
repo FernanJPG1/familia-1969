@@ -51,6 +51,69 @@ export async function createBarberProfile(
   return barber;
 }
 
+export async function registerNewBarberWithProfile(input: {
+  email: string;
+  password: string;
+  display_name: string;
+  shop_name: string;
+  public_phone: string;
+  policy_version: string;
+  ip: string;
+}) {
+  const serviceDb = getVerifiedWorkerServiceClient();
+  const email = input.email.trim().toLowerCase();
+
+  const { data: created, error: authErr } = await serviceDb.auth.admin.createUser({
+    email,
+    password: input.password,
+    email_confirm: true,
+    user_metadata: {
+      display_name: input.display_name.trim(),
+      shop_name: input.shop_name.trim(),
+    },
+  });
+
+  if (authErr || !created.user) {
+    throw new Error(authErr?.message ?? 'AUTH_REGISTER_FAILED');
+  }
+
+  const barberId = created.user.id;
+  const slug = slugifyShopName(input.shop_name);
+
+  const { data: barber, error: barberErr } = await serviceDb
+    .from('barbers')
+    .insert({
+      id: barberId,
+      email,
+      slug,
+      display_name: input.display_name.trim(),
+      shop_name: input.shop_name.trim(),
+      public_phone: input.public_phone.trim(),
+    })
+    .select()
+    .single();
+
+  if (barberErr) {
+    await serviceDb.auth.admin.deleteUser(barberId);
+    throw new Error(barberErr.message);
+  }
+
+  await serviceDb.from('barber_whatsapp_channels').upsert({
+    barber_id: barberId,
+    mode: 'SHARED_PLATFORM',
+    connection_status: 'SHARED_PLATFORM',
+  });
+
+  const ipHash = crypto.createHash('sha256').update(input.ip).digest('hex');
+  await serviceDb.from('privacy_consent_logs').insert({
+    barber_id: barberId,
+    policy_version: input.policy_version,
+    consent_ip_hash: ipHash,
+  });
+
+  return barber;
+}
+
 export async function getBarberProfileAndQuota(accessToken: string, barberId: string) {
   const db = createTenantClient(accessToken);
   const { data: barber, error } = await db

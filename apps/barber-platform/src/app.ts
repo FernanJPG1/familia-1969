@@ -29,6 +29,7 @@ import {
   getPublicConfigHandler,
   getSettingsHandler,
   patchSettingsHandler,
+  postAuthRegisterHandler,
   postConfirmVerificationHandler,
   postConsentHandler,
   postProfileHandler,
@@ -56,6 +57,7 @@ export function createBarberApp() {
   });
 
   app.get('/api/public-config', getPublicConfigHandler);
+  app.post('/api/auth/register', postAuthRegisterHandler);
   app.post('/api/webhooks/wompi', handleWompiWebhookPost);
 
   // Internal HMAC-protected cron endpoints

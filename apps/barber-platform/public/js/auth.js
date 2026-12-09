@@ -6,10 +6,12 @@ import { initBilling } from './billing.js';
 
 const themeBtn = document.getElementById('themeToggleBtn');
 const logoutBtn = document.getElementById('logoutBtn');
-const authSection = document.getElementById('authSection');
+const loginSection = document.getElementById('loginSection');
+const registerSection = document.getElementById('registerSection');
 const onboardingSection = document.getElementById('onboardingSection');
 const workspaceSection = document.getElementById('workspaceSection');
-const authMsg = document.getElementById('authMsg');
+const loginMsg = document.getElementById('loginMsg');
+const registerMsg = document.getElementById('registerMsg');
 const onboardingMsg = document.getElementById('onboardingMsg');
 
 themeBtn?.addEventListener('click', () => {
@@ -23,21 +25,46 @@ themeBtn?.addEventListener('click', () => {
   }
 });
 
+function showAuthView(mode) {
+  if (mode === 'register') {
+    loginSection.classList.add('hidden');
+    registerSection.classList.remove('hidden');
+  } else {
+    registerSection.classList.add('hidden');
+    loginSection.classList.remove('hidden');
+  }
+}
+
 async function bootstrap() {
   const cfgRes = await fetch('/api/public-config');
   const publicConfig = await cfgRes.json();
   const supabase = createClient(publicConfig.supabaseUrl, publicConfig.supabaseAnonKey);
 
+  const urlMode = new URLSearchParams(window.location.search).get('mode');
+
+  document.getElementById('goRegisterLink')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    history.replaceState(null, '', '/app?mode=register');
+    showAuthView('register');
+  });
+
+  document.getElementById('goLoginLink')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    history.replaceState(null, '', '/app');
+    showAuthView('login');
+  });
+
   async function loadWorkspace(session) {
     if (!session) {
-      authSection.classList.remove('hidden');
+      showAuthView(urlMode === 'register' ? 'register' : 'login');
       onboardingSection.classList.add('hidden');
       workspaceSection.classList.add('hidden');
       logoutBtn.classList.add('hidden');
       return;
     }
 
-    authSection.classList.add('hidden');
+    loginSection.classList.add('hidden');
+    registerSection.classList.add('hidden');
     logoutBtn.classList.remove('hidden');
 
     const token = session.access_token;
@@ -91,41 +118,62 @@ async function bootstrap() {
     ]);
   }
 
-  document.getElementById('loginBtn')?.addEventListener('click', async () => {
-    const email = document.getElementById('emailInput').value.trim();
-    const password = document.getElementById('passwordInput').value;
+  document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    loginMsg.textContent = '';
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      authMsg.textContent = error.message;
+      loginMsg.textContent = error.message;
       return;
     }
     await loadWorkspace(data.session);
   });
 
-  document.getElementById('registerBtn')?.addEventListener('click', async () => {
-    if (!document.getElementById('consentCheck').checked) {
-      authMsg.textContent = 'Debes aceptar la Política de Privacidad (Ley 1581 de 2012) para registrarte.';
-      return;
-    }
-    const email = document.getElementById('emailInput').value.trim();
-    const password = document.getElementById('passwordInput').value;
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) {
-      authMsg.textContent = error.message;
-      return;
-    }
-    if (data.session) {
-      await fetch('/api/barber/consent', {
+  document.getElementById('registerForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    registerMsg.textContent = '';
+    const consent_accepted = document.getElementById('consentCheck').checked;
+    const display_name = document.getElementById('regName').value.trim();
+    const shop_name = document.getElementById('regShop').value.trim();
+    const public_phone = document.getElementById('regPhone').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
+    const password = document.getElementById('regPassword').value;
+
+    const btn = document.getElementById('registerBtn');
+    btn.disabled = true;
+    btn.textContent = 'Creando cuenta...';
+
+    try {
+      const res = await fetch('/api/auth/register', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${data.session.access_token}`,
-        },
-        body: JSON.stringify({ policy_version: publicConfig.policyVersion }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          display_name,
+          shop_name,
+          public_phone,
+          consent_accepted,
+          policy_version: publicConfig.policyVersion,
+        }),
       });
+      const payload = await res.json();
+      if (!res.ok) {
+        registerMsg.textContent = payload.error || 'No se pudo completar el registro.';
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error || !data.session) {
+        registerMsg.textContent = error?.message || 'Cuenta creada. Inicia sesión para continuar.';
+        return;
+      }
       await loadWorkspace(data.session);
-    } else {
-      authMsg.textContent = 'Revisa tu correo para confirmar tu cuenta e iniciar sesión.';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Crear mi cuenta gratis';
     }
   });
 
