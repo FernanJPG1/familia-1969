@@ -17,7 +17,6 @@
     }
   ],
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index.ts" },
     { "source": "/app", "destination": "/public/app.html" },
     { "source": "/privacidad", "destination": "/public/privacidad.html" },
     { "source": "/", "destination": "/public/index.html" }
