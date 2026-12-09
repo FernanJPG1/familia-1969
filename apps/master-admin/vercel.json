@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "installCommand": "pnpm install --config.strictDepBuilds=false",
   "buildCommand": "pnpm --filter @familia1969/shared-domain run build && pnpm run vercel-build",
   "headers": [
     {
