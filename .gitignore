@@ -10,3 +10,7 @@ public/flutter/
 public/screenshot*
 public/screenshots/
 *.bak
+packages/*/dist/
+apps/*/dist/
+apps/*/public/css/tokens.css
+coverage/

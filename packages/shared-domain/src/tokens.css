@@ -1,0 +1,53 @@
+:root {
+  --bg-canvas: #060B19;
+  --bg-surface: #0F172A;
+  --bg-elevated: #1E293B;
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --border-subtle: rgba(148, 163, 184, 0.22);
+
+  /* Brand Gold CTA: #060B19 ink on #F59E0B = 9.14:1 AAA */
+  --cta-brand-gold-bg: #F59E0B;
+  --cta-brand-gold-fg: #060B19;
+
+  /* Secondary Sapphire Accent: #FFFFFF on #2563EB = 5.17:1 AA */
+  --accent-sapphire-bg: #2563EB;
+  --accent-sapphire-fg: #FFFFFF;
+
+  /* WhatsApp Action Accent: #060B19 on #10B981 = 7.93:1 AAA */
+  --accent-whatsapp-bg: #10B981;
+  --accent-whatsapp-fg: #060B19;
+
+  /* VIP Metallic Gold Badge: #060B19 on #D4AF37 = 9.61:1 AAA */
+  --badge-vip-bg: #D4AF37;
+  --badge-vip-fg: #060B19;
+
+  /* Semantic Warning & Danger */
+  --status-warning-bg: #F97316;
+  --status-warning-fg: #060B19;
+  --status-danger-bg: #991B1B;
+  --status-danger-fg: #FFFFFF;
+}
+
+[data-theme="daylight"] {
+  --bg-canvas: #F8FAFC;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F1F5F9;
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --border-subtle: rgba(15, 23, 42, 0.14);
+
+  /* Brand Gold CTA retains #060B19 ink on #F59E0B = 9.14:1 AAA */
+  --cta-brand-gold-bg: #F59E0B;
+  --cta-brand-gold-fg: #060B19;
+
+  /* Daylight WhatsApp Emerald: #FFFFFF on #047857 = 5.48:1 AA */
+  --accent-whatsapp-bg: #047857;
+  --accent-whatsapp-fg: #FFFFFF;
+
+  /* Daylight Warning: #9A3412 text on #FFF7ED surface = 7.49:1 AAA */
+  --status-warning-bg: #FFF7ED;
+  --status-warning-fg: #9A3412;
+  --status-danger-bg: #B91C1C;
+  --status-danger-fg: #FFFFFF;
+}

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>ADMIN CONSOLE — FAMILIA 1969</title>
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: var(--bg-canvas); color: var(--text-primary); }
+    .topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface); }
+    .admin-badge { background: var(--status-warning-bg); color: var(--status-warning-fg); padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 0.85rem; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+    .card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+    .input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); margin: 6px 0 12px; }
+    .btn { padding: 10px 16px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; background: var(--cta-brand-gold-bg); color: var(--cta-brand-gold-fg); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="admin-badge">ADMIN CONSOLE · admin.familia1969.com</span>
+    <button id="adminLogoutBtn" class="btn hidden" type="button">Salir</button>
+  </header>
+
+  <main class="container">
+    <section id="adminLoginCard" class="card" style="max-width:440px;margin:28px auto;">
+      <h2 style="margin-bottom:12px;">Acceso Master Admin (MFA Obligatorio)</h2>
+      <input id="adminEmail" class="input" type="email" placeholder="Correo autorizado" />
+      <input id="adminPass" class="input" type="password" placeholder="Contraseña" />
+      <input id="adminTotp" class="input" type="text" placeholder="Código TOTP 6 dígitos (si ya enrolado)" />
+      <button id="adminLoginBtn" class="btn" type="button">Ingresar con MFA</button>
+      <p id="adminMsg" style="margin-top:12px;color:var(--text-secondary);font-size:0.9rem;"></p>
+    </section>
+
+    <section id="adminDashboard" class="hidden">
+      <div class="card" id="kpiCard"></div>
+      <div class="card" id="barbersCard"></div>
+      <div class="card" id="auditCard"></div>
+    </section>
+  </main>
+
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>

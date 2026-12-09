@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel de Barbero — FAMILIA 1969</title>
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: var(--bg-canvas); color: var(--text-primary); min-height: 100vh; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface); }
+    .brand { font-weight: 800; color: #F59E0B; letter-spacing: 0.08em; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 24px 20px; }
+    .card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+    .btn { padding: 10px 16px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; }
+    .btn-gold { background: var(--cta-brand-gold-bg); color: var(--cta-brand-gold-fg); }
+    .btn-ghost { background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-subtle); }
+    .input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); margin: 6px 0 12px; }
+    .hidden { display: none; }
+    .badge-warn { background: var(--status-warning-bg); color: var(--status-warning-fg); padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">FAMILIA 1969 · BARBER WORKSPACE</div>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <button id="themeToggleBtn" class="btn btn-ghost" type="button">Modo Día</button>
+      <button id="logoutBtn" class="btn btn-ghost hidden" type="button">Salir</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="authSection" class="card" style="max-width:460px;margin:28px auto;">
+      <h2 style="margin-bottom:12px;">Acceso para Barberos</h2>
+      <label>Correo electrónico</label>
+      <input id="emailInput" class="input" type="email" placeholder="barbero@ejemplo.com" />
+      <label>Contraseña</label>
+      <input id="passwordInput" class="input" type="password" placeholder="••••••••" />
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:0.88rem;margin-bottom:14px;">
+        <input id="consentCheck" type="checkbox" />
+        <span>Acepto la <a href="/privacidad" style="color:#F59E0B;">Política de Privacidad (Ley 1581 de 2012)</a>.</span>
+      </label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button id="loginBtn" class="btn btn-gold" type="button">Iniciar sesión</button>
+        <button id="registerBtn" class="btn btn-ghost" type="button">Crear cuenta</button>
+      </div>
+      <p id="authMsg" style="margin-top:12px;color:var(--text-secondary);font-size:0.9rem;"></p>
+    </section>
+
+    <section id="workspaceSection" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h2 id="shopTitle">Mi Barbería</h2>
+            <p id="quotaText" style="color:var(--text-secondary);margin-top:4px;">Cargando cuota semanal...</p>
+          </div>
+          <span id="graceBadge" class="badge-warn hidden">Período de gracia activo (3 días)</span>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card" id="agendaCard"></div>
+        <div class="card" id="servicesCard"></div>
+        <div class="card" id="whatsappCard"></div>
+        <div class="card" id="billingCard"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/auth.js"></script>
+</body>
+</html>
