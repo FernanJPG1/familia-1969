@@ -36,6 +36,7 @@ export function createMasterAdminApp() {
 
   const publicDir = path.resolve(process.cwd(), 'public');
   app.use(express.static(publicDir));
+  app.get('/', (_req: Request, res: Response) => res.sendFile(path.join(publicDir, 'index.html')));
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({ error: 'NOT_FOUND' });

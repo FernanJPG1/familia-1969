@@ -82,9 +82,10 @@ export function createBarberApp() {
   app.post('/api/billing/payment-sources', requireBarberAuth, savePaymentSource);
   app.post('/api/billing/auto-renewal/cancel', requireBarberAuth, cancelAutoRenewal);
 
-  // Static files fallback for local development
+  // Static files fallback for local development and Vercel Express routing
   const publicDir = path.resolve(process.cwd(), 'public');
   app.use(express.static(publicDir));
+  app.get('/', (_req: Request, res: Response) => res.sendFile(path.join(publicDir, 'index.html')));
   app.get('/app', (_req: Request, res: Response) => res.sendFile(path.join(publicDir, 'app.html')));
   app.get('/privacidad', (_req: Request, res: Response) => res.sendFile(path.join(publicDir, 'privacidad.html')));
 
