@@ -29,9 +29,18 @@ async function init() {
     overview: null,
     logs: [],
     activeTab: 'barbers',
+    barberFilter: 'all',
     searchQuery: '',
     userEmail: '',
   };
+
+  function isVipLifetime(b) {
+    return Boolean(b.is_vip_lifetime);
+  }
+
+  function isPaidPlan(b) {
+    return !b.is_vip_lifetime && (b.paid_plan === 'inicio' || b.paid_plan === 'premium');
+  }
 
   function toggleMobileDrawer(open) {
     document.getElementById('adminSidebar')?.classList.toggle('open', open);
@@ -136,51 +145,80 @@ async function init() {
   function renderBarbersTab() {
     const el = document.getElementById('admin-tab-barbers');
     const barbers = state.overview?.barbers || [];
+    const lifetimeCount = barbers.filter(isVipLifetime).length;
+    const paidCount = barbers.filter(isPaidPlan).length;
+    const basicCount = barbers.length - lifetimeCount - paidCount;
+
     const q = state.searchQuery.trim().toLowerCase();
-    const filtered = q
-      ? barbers.filter(
-          (b) =>
-            String(b.shop_name || '').toLowerCase().includes(q) ||
-            String(b.email || '').toLowerCase().includes(q) ||
-            String(b.slug || '').toLowerCase().includes(q)
-        )
-      : barbers;
+    const filtered = barbers.filter((b) => {
+      if (state.barberFilter === 'vip_lifetime' && !isVipLifetime(b)) return false;
+      if (state.barberFilter === 'vip_paid' && !isPaidPlan(b)) return false;
+      if (state.barberFilter === 'basic' && (isVipLifetime(b) || isPaidPlan(b))) return false;
+      if (!q) return true;
+      return (
+        String(b.shop_name || '').toLowerCase().includes(q) ||
+        String(b.email || '').toLowerCase().includes(q) ||
+        String(b.slug || '').toLowerCase().includes(q)
+      );
+    });
+
+    const filterBtn = (key, label, count) =>
+      `<button type="button" class="ws-btn ws-btn-sm ${
+        state.barberFilter === key ? 'ws-btn-gold' : ''
+      } barber-filter-btn" data-filter="${key}">${label} (${count})</button>`;
 
     el.innerHTML = `
       <div class="ws-panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <div>
-          <h2 class="ws-panel-title">Barberos Registrados & Asientos VIP (${filtered.length})</h2>
+          <h2 class="ws-panel-title">Barberos & VIP (${filtered.length})</h2>
           <p style="font-size:12.5px;color:var(--text-secondary);margin-top:2px;">
-            Asigna o revoca asientos VIP Lifetime sin límite máximo. Cada cambio queda registrado en Auditoría.
+            Separa los <strong>VIP de por vida</strong> ($0 COP, ilimitados) de los <strong>VIP Pagos</strong> (Inicio / Premium).
           </p>
         </div>
         <input id="barberSearchInput" class="ws-input" type="search" placeholder="Buscar barbería, correo o slug..." value="${escapeHtml(state.searchQuery)}" style="max-width:280px;" />
       </div>
 
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${filterBtn('all', 'Todos', barbers.length)}
+        ${filterBtn('vip_lifetime', 'VIP de por vida', lifetimeCount)}
+        ${filterBtn('vip_paid', 'VIP Pagos', paidCount)}
+        ${filterBtn('basic', 'Plan Básico', basicCount)}
+      </div>
+
       <div class="ws-panel">
         ${
           filtered.length === 0
-            ? '<p style="color:var(--text-secondary);font-size:13px;">No se encontraron barberías.</p>'
+            ? '<p style="color:var(--text-secondary);font-size:13px;">No se encontraron barberías en esta categoría.</p>'
             : filtered
-                .map(
-                  (b) => `
-                  <div class="ws-row-card">
-                    <div style="min-width:0;">
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <strong style="font-size:14.5px;color:var(--text-primary);">${escapeHtml(b.shop_name)}</strong>
-                        <span class="ws-status-pill ${b.is_vip_lifetime ? 'vip' : ''}">
-                          ${b.is_vip_lifetime ? 'VIP LIFETIME' : escapeHtml(String(b.paid_plan || 'basico').toUpperCase())}
-                        </span>
+                .map((b) => {
+                  const lifetime = isVipLifetime(b);
+                  const paid = isPaidPlan(b);
+                  const badgeClass = lifetime ? 'vip' : paid ? 'ok' : '';
+                  const badgeLabel = lifetime
+                    ? 'VIP DE POR VIDA'
+                    : paid
+                    ? `VIP PAGO · ${String(b.paid_plan).toUpperCase()}`
+                    : 'BÁSICO ($0)';
+                  const paidUntilStr =
+                    paid && b.paid_until
+                      ? ` · vence: ${new Date(b.paid_until).toLocaleDateString('es-CO')}`
+                      : '';
+                  return `
+                    <div class="ws-row-card">
+                      <div style="min-width:0;">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                          <strong style="font-size:14.5px;color:var(--text-primary);">${escapeHtml(b.shop_name)}</strong>
+                          <span class="ws-status-pill ${badgeClass}">${escapeHtml(badgeLabel)}</span>
+                        </div>
+                        <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">
+                          ${escapeHtml(b.email)} · slug: <code>${escapeHtml(b.slug)}</code> · renovación: ${escapeHtml(b.renewal_mode)}${escapeHtml(paidUntilStr)}
+                        </div>
                       </div>
-                      <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">
-                        ${escapeHtml(b.email)} · slug: <code>${escapeHtml(b.slug)}</code> · renovación: ${escapeHtml(b.renewal_mode)}
-                      </div>
-                    </div>
-                    <button type="button" class="ws-btn ws-btn-sm ${b.is_vip_lifetime ? 'ws-btn-danger' : 'ws-btn-gold'} vip-modal-btn" data-id="${escapeHtml(b.id)}">
-                      ${b.is_vip_lifetime ? 'Revocar VIP' : 'Asignar VIP'}
-                    </button>
-                  </div>`
-                )
+                      <button type="button" class="ws-btn ws-btn-sm ${lifetime ? 'ws-btn-danger' : 'ws-btn-gold'} vip-modal-btn" data-id="${escapeHtml(b.id)}">
+                        ${lifetime ? 'Revocar VIP de por vida' : 'Asignar VIP de por vida'}
+                      </button>
+                    </div>`;
+                })
                 .join('')
         }
       </div>
@@ -189,6 +227,13 @@ async function init() {
     el.querySelector('#barberSearchInput')?.addEventListener('input', (e) => {
       state.searchQuery = e.target.value;
       renderBarbersTab();
+    });
+
+    el.querySelectorAll('.barber-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.barberFilter = btn.dataset.filter;
+        renderBarbersTab();
+      });
     });
 
     el.querySelectorAll('.vip-modal-btn').forEach((btn) => {
@@ -238,8 +283,9 @@ async function init() {
     if (!data) return;
 
     const total = data.barbers.length;
-    const vips = data.barbers.filter((b) => b.is_vip_lifetime).length;
-    const paid = data.barbers.filter((b) => !b.is_vip_lifetime && b.paid_plan !== 'basico').length;
+    const vipsLifetime = data.barbers.filter(isVipLifetime).length;
+    const vipsPaid = data.barbers.filter(isPaidPlan).length;
+    const basic = total - vipsLifetime - vipsPaid;
     const totalWaMsgs = (data.channels || []).reduce((s, c) => s + Number(c.monthly_utility_count || 0), 0);
 
     el.innerHTML = `
@@ -247,22 +293,22 @@ async function init() {
         <div class="ws-stat-card">
           <div class="ws-stat-label">MRR Estimado</div>
           <div class="ws-stat-val" style="color:var(--ws-emerald);">${formatCop(data.mrrCop)}</div>
-          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">COP / mes (transacciones aprobadas)</div>
+          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">COP / mes (VIP Pagos aprobados)</div>
         </div>
         <div class="ws-stat-card">
-          <div class="ws-stat-label">Asientos VIP Lifetime</div>
-          <div class="ws-stat-val" style="color:var(--ws-gold);">${vips}</div>
-          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">Capacidad: Ilimitada</div>
+          <div class="ws-stat-label">VIP de por vida</div>
+          <div class="ws-stat-val" style="color:var(--ws-gold);">${vipsLifetime}</div>
+          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">Cortesía · Capacidad ilimitada</div>
         </div>
         <div class="ws-stat-card">
-          <div class="ws-stat-label">Barberías Totales / Pagas</div>
-          <div class="ws-stat-val">${total} / ${paid}</div>
-          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">Total registradas vs planes pagos</div>
+          <div class="ws-stat-label">VIP Pagos (Inicio / Premium)</div>
+          <div class="ws-stat-val" style="color:var(--ws-accent-cyan);">${vipsPaid}</div>
+          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">Suscripciones activas · Básico: ${basic}</div>
         </div>
         <div class="ws-stat-card">
           <div class="ws-stat-label">Mensajes WhatsApp Mes</div>
-          <div class="ws-stat-val" style="color:var(--ws-accent-cyan);">${totalWaMsgs.toLocaleString('es-CO')}</div>
-          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">Suma de recordatorios utility</div>
+          <div class="ws-stat-val">${totalWaMsgs.toLocaleString('es-CO')}</div>
+          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:4px;">Total barberías: ${total}</div>
         </div>
       </div>
     `;
@@ -332,15 +378,17 @@ async function init() {
     const data = state.overview;
     if (!data) return;
     const total = data.barbers.length;
-    const vipUsed = data.vipSeats?.used ?? data.barbers.filter((b) => b.is_vip_lifetime).length;
+    const vipLifetime = data.barbers.filter(isVipLifetime).length;
+    const vipPaid = data.barbers.filter(isPaidPlan).length;
 
     document.getElementById('adminSidebarEmail').textContent = state.userEmail || 'Master Admin';
     document.getElementById('navBarbersCount').textContent = String(total);
     document.getElementById('navChannelsCount').textContent = String((data.channels || []).length);
     document.getElementById('navAuditCount').textContent = String((state.logs || []).length);
-    document.getElementById('sidebarVipCount').textContent = `${vipUsed} · Ilimitados`;
+    document.getElementById('sidebarVipCount').textContent = `${vipLifetime} vida · ${vipPaid} pagos`;
     document.getElementById('topbarBarbers').textContent = String(total);
-    document.getElementById('topbarVips').textContent = `${vipUsed} (Ilimitados)`;
+    document.getElementById('topbarVipLifetime').textContent = String(vipLifetime);
+    document.getElementById('topbarVipPaid').textContent = String(vipPaid);
     document.getElementById('topbarMrr').textContent = formatCop(data.mrrCop);
   }
 
