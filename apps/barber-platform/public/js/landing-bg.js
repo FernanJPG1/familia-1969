@@ -49,9 +49,9 @@ if (canvas) {
 
     // Subtle mouse-following radial glow
     if (pointer.active) {
-      const grad = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 260);
-      grad.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
-      grad.addColorStop(0.5, 'rgba(37, 99, 235, 0.07)');
+      const grad = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 300);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0.26)');
+      grad.addColorStop(0.5, 'rgba(37, 99, 235, 0.12)');
       grad.addColorStop(1, 'rgba(6, 11, 25, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
