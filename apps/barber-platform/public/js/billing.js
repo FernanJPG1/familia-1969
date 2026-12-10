@@ -8,15 +8,30 @@ export function renderBilling() {
 
   const enabled = Boolean(publicConfig?.billingCheckoutEnabled);
   const limitLabel = profile.quota.limit >= 1000000 ? 'Ilimitadas' : profile.quota.limit;
+  const isLifetime = Boolean(profile.barber.is_vip_lifetime);
+  const effPlan = String(profile.quota.effectivePlan || 'basico').toLowerCase();
+  const isPaidVip = !isLifetime && (effPlan === 'inicio' || effPlan === 'premium');
+  const planBadgeText = isLifetime
+    ? 'VIP DE POR VIDA'
+    : isPaidVip
+    ? `VIP PAGO · ${effPlan.toUpperCase()}`
+    : 'PLAN BÁSICO';
+  const paidUntilStr =
+    isPaidVip && profile.barber.paid_until
+      ? ` · Vigente hasta: ${new Date(profile.barber.paid_until).toLocaleDateString('es-CO')}`
+      : '';
 
   card.innerHTML = `
     <div class="ws-panel-header">
       <h3 class="ws-panel-title">Suscripción y Plan (Wompi COP)</h3>
-      <span class="ws-status-pill">${escapeHtml(profile.quota.effectivePlan.toUpperCase())}</span>
+      <span class="ws-status-pill ${isLifetime ? '' : isPaidVip ? 'completed' : ''}">${escapeHtml(planBadgeText)}</span>
     </div>
 
     <p style="font-size:13px;color:var(--text-secondary);margin-bottom:8px;">
-      Plan guardado: <strong style="color:var(--text-primary);">${escapeHtml(profile.barber.paid_plan.toUpperCase())}</strong> · Renovación: <strong style="color:var(--text-primary);">${escapeHtml(profile.barber.renewal_mode)}</strong>
+      Tipo de cuenta: <strong style="color:var(--text-primary);">${escapeHtml(planBadgeText)}</strong>${escapeHtml(paidUntilStr)}
+    </p>
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:8px;">
+      Plan base: <strong style="color:var(--text-primary);">${escapeHtml(profile.barber.paid_plan.toUpperCase())}</strong> · Renovación: <strong style="color:var(--text-primary);">${escapeHtml(profile.barber.renewal_mode)}</strong>
     </p>
     <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;">
       Citas bot esta semana (${escapeHtml(profile.quota.week)}): <strong style="color:var(--text-primary);">${profile.quota.used} / ${limitLabel}</strong>

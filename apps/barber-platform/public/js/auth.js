@@ -139,14 +139,23 @@ function updateShellChrome() {
   const limitLabel = limit >= 1000000 ? 'Ilimitadas' : limit;
   const pct = limit >= 1000000 ? 15 : limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
 
-  document.getElementById('sidebarPlanLabel').textContent = profile.quota.effectivePlan.toUpperCase();
+  const isLifetime = Boolean(profile.barber.is_vip_lifetime);
+  const effPlan = String(profile.quota.effectivePlan || 'basico').toLowerCase();
+  const isPaidVip = !isLifetime && (effPlan === 'inicio' || effPlan === 'premium');
+  const planDisplayLabel = isLifetime
+    ? 'VIP DE POR VIDA'
+    : isPaidVip
+    ? `VIP PAGO · ${effPlan.toUpperCase()}`
+    : 'PLAN BÁSICO';
+
+  document.getElementById('sidebarPlanLabel').textContent = planDisplayLabel;
   document.getElementById('sidebarQuotaLabel').textContent = `${used} / ${limitLabel}`;
   document.getElementById('sidebarQuotaFill').style.width = `${pct}%`;
   document.getElementById('graceBadge')?.classList.toggle('hidden', !profile.quota.inGrace);
 
   const planPill = document.getElementById('topbarPlanPill');
   if (planPill) {
-    planPill.textContent = `${profile.quota.effectivePlan.toUpperCase()} · ${used}/${limitLabel}`;
+    planPill.textContent = `${planDisplayLabel} · ${used}/${limitLabel}`;
   }
 
   // Date & KPIs
