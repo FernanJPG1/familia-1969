@@ -27,10 +27,10 @@
       gap: 16px;
     }
     .brand {
-      font-weight: 800;
+      font-weight: 900;
       letter-spacing: 0.08em;
-      font-size: 1.05rem;
-      color: #F59E0B;
+      font-size: 1.25rem;
+      color: #38BDF8;
     }
     .nav-actions { display: flex; gap: 12px; align-items: center; }
     .btn {
@@ -44,8 +44,8 @@
       cursor: pointer;
     }
     .btn-primary {
-      background: var(--cta-brand-gold-bg);
-      color: var(--cta-brand-gold-fg);
+      background: linear-gradient(135deg, #0EA5E9 0%, #2563EB 100%);
+      color: #FFFFFF;
     }
     .btn-secondary {
       border: 1px solid var(--border-subtle);
@@ -61,9 +61,9 @@
     }
     .badge {
       display: inline-block;
-      background: var(--bg-elevated);
-      color: #F59E0B;
-      border: 1px solid var(--border-subtle);
+      background: rgba(56, 189, 248, 0.12);
+      color: #38BDF8;
+      border: 1px solid rgba(56, 189, 248, 0.4);
       padding: 5px 12px;
       border-radius: 999px;
       font-size: 0.8rem;
@@ -74,8 +74,9 @@
       font-size: clamp(2rem, 4vw, 3rem);
       line-height: 1.15;
       margin-bottom: 16px;
+      color: #7DD3FC;
     }
-    .lead { color: var(--text-secondary); font-size: 1.08rem; margin-bottom: 24px; }
+    .lead { color: #BAE6FD; font-size: 1.08rem; margin-bottom: 24px; }
     .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; }
     .preview-card {
       background: var(--bg-surface);
@@ -91,8 +92,8 @@
       font-size: 0.92rem;
     }
     .section { padding: 48px 0; }
-    .section-title { font-size: 1.65rem; margin-bottom: 10px; }
-    .section-sub { color: var(--text-secondary); margin-bottom: 28px; }
+    .section-title { font-size: 1.65rem; margin-bottom: 10px; color: #7DD3FC; }
+    .section-sub { color: #BAE6FD; margin-bottom: 28px; }
     .pricing-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -108,9 +109,9 @@
       justify-content: space-between;
       gap: 18px;
     }
-    .plan.featured { border-color: #F59E0B; }
-    .plan-name { font-size: 1.2rem; font-weight: 800; }
-    .plan-price { font-size: 1.75rem; font-weight: 800; margin: 8px 0 4px; color: #F59E0B; }
+    .plan.featured { border-color: #38BDF8; }
+    .plan-name { font-size: 1.2rem; font-weight: 800; color: #7DD3FC; }
+    .plan-price { font-size: 1.75rem; font-weight: 800; margin: 8px 0 4px; color: #38BDF8; }
     .plan-annual { font-size: 0.88rem; color: var(--text-secondary); }
     .plan ul { list-style: none; display: grid; gap: 8px; margin-top: 14px; font-size: 0.94rem; color: var(--text-secondary); }
     footer {
@@ -128,8 +129,8 @@
 <body>
   <header>
     <div class="container nav">
-      <a class="brand" href="/" style="display:inline-flex;align-items:center;gap:10px;">
-        <img src="/assets/brand/familia1969-mark-gold.png" alt="Logo FAMILIA 1969" width="38" height="38" style="border-radius:50%;object-fit:cover;border:1px solid rgba(245,158,11,0.4);" />
+      <a class="brand" href="/" style="display:inline-flex;align-items:center;gap:14px;">
+        <img src="/assets/brand/familia1969-badge-blue.png" alt="Logo FAMILIA 1969" width="58" height="58" style="border-radius:50%;object-fit:cover;border:2px solid rgba(56,189,248,0.55);box-shadow:0 4px 16px rgba(56,189,248,0.25);" />
         <span>FAMILIA 1969</span>
       </a>
       <nav class="nav-actions">

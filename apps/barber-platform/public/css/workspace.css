@@ -94,13 +94,14 @@ body.is-workspace {
 }
 
 .ws-brand-logo {
-  width: 42px;
-  height: 42px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   overflow: hidden;
-  border: 1.5px solid var(--ws-accent-cyan-border);
+  border: 2px solid var(--ws-accent-cyan-border);
   background: var(--bg-elevated);
   flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(56, 189, 248, 0.22);
 }
 
 .ws-brand-logo img {
