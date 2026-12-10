@@ -13,19 +13,31 @@ export function getAdminPublicConfig(_req: Request, res: Response): void {
 
 export async function getAdminOverview(_req: AdminRequest, res: Response): Promise<void> {
   const db = getAdminServiceDb();
-  const { data: barbers } = await db
+  const { data: barbers, error: barbersErr } = await db
     .from('barbers')
     .select('id, email, slug, shop_name, paid_plan, paid_until, is_vip_lifetime, renewal_mode, created_at')
     .order('created_at', { ascending: false });
+  if (barbersErr) {
+    res.status(500).json({ error: barbersErr.message });
+    return;
+  }
 
-  const { data: channels } = await db
+  const { data: channels, error: channelsErr } = await db
     .from('barber_whatsapp_channels')
     .select('barber_id, mode, connection_status, monthly_utility_count, utility_billing_month');
+  if (channelsErr) {
+    res.status(500).json({ error: channelsErr.message });
+    return;
+  }
 
-  const { data: approvedTxs } = await db
+  const { data: approvedTxs, error: txErr } = await db
     .from('billing_transactions')
     .select('barber_id, plan_slug, cycle, amount_cents')
     .eq('status', 'APPROVED');
+  if (txErr) {
+    res.status(500).json({ error: txErr.message });
+    return;
+  }
 
   let mrrCop = 0;
   for (const tx of approvedTxs ?? []) {
@@ -40,7 +52,7 @@ export async function getAdminOverview(_req: AdminRequest, res: Response): Promi
 
   res.status(200).json({
     mrrCop,
-    vipSeats: { used: vipUsed, max: 2 },
+    vipSeats: { used: vipUsed, max: null },
     barbers: barbers ?? [],
     channels: channels ?? [],
     plans: PLANS,
@@ -77,11 +89,15 @@ export async function postVipSeat(req: AdminRequest, res: Response): Promise<voi
 
 export async function getAdminAuditLogs(_req: AdminRequest, res: Response): Promise<void> {
   const db = getAdminServiceDb();
-  const { data } = await db
+  const { data, error } = await db
     .from('admin_audit_logs')
     .select('id, admin_user_id, target_barber_id, action, reason, created_at')
     .order('created_at', { ascending: false })
     .limit(100);
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
 
   res.status(200).json({ logs: data ?? [] });
 }

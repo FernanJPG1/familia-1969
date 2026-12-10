@@ -7,28 +7,27 @@
   <title>ADMIN CONSOLE — FAMILIA 1969</title>
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; background: var(--bg-canvas); color: var(--text-primary); }
-    .topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface); }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg-canvas); color: var(--text-primary); min-height: 100vh; }
     .admin-badge { background: var(--status-warning-bg); color: var(--status-warning-fg); padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 0.85rem; }
-    .container { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
-    .card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+    .auth-container { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+    .card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
     .input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); margin: 6px 0 12px; }
-    .btn { padding: 10px 16px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; background: var(--cta-brand-gold-bg); color: var(--cta-brand-gold-fg); }
-    .hidden { display: none; }
+    .btn { padding: 10px 16px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; background: var(--cta-brand-gold-bg); color: var(--cta-brand-gold-fg); width: 100%; }
   </style>
 </head>
 <body>
-  <header class="topbar">
+  <header class="auth-topbar">
     <div style="display:inline-flex;align-items:center;gap:10px;">
       <img src="/assets/brand/familia1969-mark-gold.png" alt="Logo FAMILIA 1969" width="34" height="34" style="border-radius:50%;object-fit:cover;border:1px solid rgba(245,158,11,0.4);" />
       <span class="admin-badge">ADMIN CONSOLE · admin.familia1969.com</span>
     </div>
-    <button id="adminLogoutBtn" class="btn hidden" type="button">Salir</button>
+    <button id="authLogoutBtn" class="ws-btn ws-btn-danger hidden" type="button">Salir</button>
   </header>
 
-  <main class="container">
+  <main class="auth-container">
     <section id="adminLoginCard" class="card" style="max-width:440px;margin:28px auto;">
       <h2 style="margin-bottom:12px;">Acceso Master Admin (MFA Obligatorio)</h2>
       <input id="adminEmail" class="input" type="email" placeholder="Correo autorizado (ej. fernanscr@gmail.com)" />
@@ -47,13 +46,145 @@
       <button id="mfaVerifyBtn" class="btn" type="button">Verificar y entrar al Panel</button>
       <p id="mfaMsg" style="margin-top:10px;color:#FCA5A5;font-size:0.9rem;"></p>
     </section>
-
-    <section id="adminDashboard" class="hidden">
-      <div class="card" id="kpiCard"></div>
-      <div class="card" id="barbersCard"></div>
-      <div class="card" id="auditCard"></div>
-    </section>
   </main>
+
+  <!-- Panel Master Admin (Dark-Only) -->
+  <section id="adminDashboard" class="ws-shell hidden">
+    <div id="adminDrawerBackdrop" class="ws-drawer-backdrop"></div>
+
+    <aside id="adminSidebar" class="ws-sidebar">
+      <div class="ws-sidebar-brand">
+        <div class="ws-brand-logo">
+          <img src="/assets/brand/familia1969-mark-gold.png" alt="FAMILIA 1969" />
+        </div>
+        <div>
+          <div class="ws-brand-title">FAMILIA 1969</div>
+          <div class="ws-brand-sub">MASTER ADMIN</div>
+        </div>
+        <button id="closeAdminSidebarBtn" class="ws-sidebar-close" type="button" aria-label="Cerrar menú">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="ws-profile-card">
+        <div class="ws-avatar">MA</div>
+        <div style="min-width:0;">
+          <div class="ws-profile-name" id="adminSidebarEmail">Master Admin</div>
+          <div class="ws-profile-shop">
+            <span class="ws-pulse-dot"></span>
+            <span>Sesión MFA (aal2)</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="ws-nav" aria-label="Módulos de Administración">
+        <div class="ws-nav-heading">Gestión SaaS</div>
+
+        <button class="ws-nav-item active" type="button" data-admin-tab="barbers">
+          <span class="ws-nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </span>
+          <span>Barberos & VIP</span>
+          <span class="ws-nav-badge gold" id="navBarbersCount">0</span>
+        </button>
+
+        <button class="ws-nav-item" type="button" data-admin-tab="channels">
+          <span class="ws-nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </span>
+          <span>Canales WhatsApp</span>
+          <span class="ws-nav-badge" id="navChannelsCount">0</span>
+        </button>
+
+        <button class="ws-nav-item" type="button" data-admin-tab="metrics">
+          <span class="ws-nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+          </span>
+          <span>Métricas / MRR</span>
+        </button>
+
+        <button class="ws-nav-item" type="button" data-admin-tab="audit">
+          <span class="ws-nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </span>
+          <span>Auditoría</span>
+          <span class="ws-nav-badge" id="navAuditCount">0</span>
+        </button>
+      </nav>
+
+      <div class="ws-sidebar-footer">
+        <div class="ws-quota-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Asientos VIP</strong>
+            <span id="sidebarVipCount" style="color:var(--ws-gold);font-weight:800;">0 · Ilimitados</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="ws-main">
+      <header class="ws-topbar">
+        <div class="ws-topbar-left">
+          <button id="openAdminSidebarBtn" class="ws-mobile-menu-btn" type="button" aria-label="Abrir menú">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <span style="font-weight:800;font-size:13.5px;color:var(--text-primary);">admin.familia1969.com</span>
+        </div>
+
+        <div class="ws-topbar-kpis">
+          <div class="ws-kpi-item">
+            <span class="ws-kpi-label">Barberos:</span>
+            <span class="ws-kpi-val" id="topbarBarbers">0</span>
+          </div>
+          <div class="ws-kpi-divider"></div>
+          <div class="ws-kpi-item">
+            <span class="ws-kpi-label">VIPs Activos:</span>
+            <span class="ws-kpi-val gold" id="topbarVips">0 (Ilimitados)</span>
+          </div>
+          <div class="ws-kpi-divider"></div>
+          <div class="ws-kpi-item">
+            <span class="ws-kpi-label">MRR:</span>
+            <span class="ws-kpi-val emerald" id="topbarMrr">$0</span>
+          </div>
+        </div>
+
+        <div class="ws-topbar-actions">
+          <button id="adminSyncBtn" class="ws-icon-btn" type="button" title="Sincronizar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+          </button>
+          <button id="adminLogoutBtn" class="ws-btn ws-btn-danger" type="button">Salir</button>
+        </div>
+      </header>
+
+      <div class="ws-content">
+        <div id="admin-tab-barbers" class="ws-tab-pane"></div>
+        <div id="admin-tab-channels" class="ws-tab-pane hidden"></div>
+        <div id="admin-tab-metrics" class="ws-tab-pane hidden"></div>
+        <div id="admin-tab-audit" class="ws-tab-pane hidden"></div>
+      </div>
+
+      <nav class="ws-mobile-nav" aria-label="Navegación móvil administrador">
+        <button class="ws-mobile-nav-btn active" type="button" data-admin-tab="barbers">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <span>Barberos</span>
+        </button>
+        <button class="ws-mobile-nav-btn" type="button" data-admin-tab="channels">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Canales</span>
+        </button>
+        <button class="ws-mobile-nav-btn" type="button" data-admin-tab="metrics">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+          <span>MRR</span>
+        </button>
+        <button class="ws-mobile-nav-btn" type="button" data-admin-tab="audit">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Auditoría</span>
+        </button>
+      </nav>
+    </div>
+  </section>
+
+  <div id="adminModalHost" class="ws-modal-backdrop hidden"></div>
 
   <script type="module" src="/admin.js"></script>
 </body>
