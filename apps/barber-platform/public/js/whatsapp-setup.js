@@ -51,6 +51,60 @@ export function renderWhatsappAndProfile() {
     }
   `;
 
+  waCard.querySelector('#embeddedSignupBtn')?.addEventListener('click', () => {
+    const msgEl = waCard.querySelector('#waTestMsg');
+    if (!window.FB || !publicConfig?.metaAppId || !publicConfig?.metaEmbeddedSignupConfigId) {
+      msgEl.className = 'ws-feedback error';
+      msgEl.textContent = 'Configura META_APP_ID y META_EMBEDDED_SIGNUP_CONFIG_ID en Vercel.';
+      return;
+    }
+    window.FB.init({ appId: publicConfig.metaAppId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
+    let sessionMeta = {};
+    const onMessage = (event) => {
+      if (event.origin !== 'https://www.facebook.com' && event.origin !== 'https://web.facebook.com') return;
+      try {
+        const parsed = JSON.parse(event.data);
+        if (parsed.type === 'WA_EMBEDDED_SIGNUP' && parsed.event === 'FINISH') {
+          sessionMeta = parsed.data || {};
+        }
+      } catch {}
+    };
+    window.addEventListener('message', onMessage);
+
+    window.FB.login(
+      async (response) => {
+        window.removeEventListener('message', onMessage);
+        if (!response.authResponse?.code) {
+          msgEl.className = 'ws-feedback error';
+          msgEl.textContent = 'Conexión cancelada.';
+          return;
+        }
+        const saveRes = await apiFetch('/api/whatsapp/embedded-signup', {
+          method: 'POST',
+          body: JSON.stringify({
+            code: response.authResponse.code,
+            phone_number_id: sessionMeta.phone_number_id,
+            waba_id: sessionMeta.waba_id,
+          }),
+        });
+        if (saveRes.ok) {
+          msgEl.className = 'ws-feedback ok';
+          msgEl.textContent = '¡Número propio conectado en modo Coexistence!';
+          await refreshProfile();
+        } else {
+          msgEl.className = 'ws-feedback error';
+          msgEl.textContent = 'No se pudo guardar la conexión de WhatsApp.';
+        }
+      },
+      {
+        config_id: publicConfig.metaEmbeddedSignupConfigId,
+        response_type: 'code',
+        override_default_response_type: true,
+        extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' },
+      }
+    );
+  });
+
   waCard.querySelector('#settingsCopyWaBtn')?.addEventListener('click', async () => {
     const msgEl = waCard.querySelector('#waTestMsg');
     try {

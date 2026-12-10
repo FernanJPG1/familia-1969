@@ -20,6 +20,7 @@ export function getPublicConfigHandler(_req: Request, res: Response): void {
     supabaseAnonKey: env.SUPABASE_ANON_KEY,
     wompiPublicKey: env.WOMPI_PUBLIC_KEY,
     metaAppId: env.META_APP_ID,
+    metaEmbeddedSignupConfigId: env.META_EMBEDDED_SIGNUP_CONFIG_ID,
     metaCoexistenceEnabled: env.META_COEXISTENCE_ENABLED,
     billingCheckoutEnabled: env.BILLING_CHECKOUT_ENABLED,
     sharedWhatsappE164: env.PLATFORM_SHARED_WA_E164,

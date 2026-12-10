@@ -105,4 +105,24 @@ export class WhatsAppCloudAdapter {
       },
     });
   }
+
+  async exchangeEmbeddedSignupCode(code: string): Promise<{ accessToken: string }> {
+    const env = getEnv();
+    const params = new URLSearchParams({
+      client_id: env.META_APP_ID,
+      client_secret: env.META_APP_SECRET,
+      code,
+    });
+    const url = `https://graph.facebook.com/${env.META_GRAPH_API_VERSION}/oauth/access_token?${params.toString()}`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Meta Embedded Signup token exchange failed (${res.status}): ${errText}`);
+    }
+    const json = (await res.json()) as { access_token?: string };
+    if (!json.access_token) {
+      throw new Error('Meta Embedded Signup did not return access_token');
+    }
+    return { accessToken: json.access_token };
+  }
 }

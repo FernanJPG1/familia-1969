@@ -36,6 +36,7 @@ import {
   postSendVerificationHandler,
 } from './modules/settings/settings.controller';
 import {
+  handleEmbeddedSignupConnect,
   handleMetaWebhookChallenge,
   handleMetaWebhookPost,
 } from './modules/whatsapp/webhook.controller';
@@ -84,6 +85,7 @@ export function createBarberApp() {
   app.post('/api/billing/checkout-session', requireBarberAuth, createCheckoutSession);
   app.post('/api/billing/payment-sources', requireBarberAuth, savePaymentSource);
   app.post('/api/billing/auto-renewal/cancel', requireBarberAuth, cancelAutoRenewal);
+  app.post('/api/whatsapp/embedded-signup', requireBarberAuth, handleEmbeddedSignupConnect);
 
   // Static files fallback for local development and Vercel Express routing
   const candidatePublic = path.resolve(__dirname, '..', 'public');

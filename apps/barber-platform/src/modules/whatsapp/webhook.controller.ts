@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import { Request, Response } from 'express';
 import { getEnv } from '../../config/env';
 import { getVerifiedWorkerServiceClient } from '../../database/supabase';
+import { AuthenticatedRequest } from '../../middlewares/auth.middleware';
 import { WhatsAppCloudAdapter } from './cloud.adapter';
+import { encryptWabaToken } from './crypto.vault';
 import { handleFsmTurn } from './fsm';
 import { resolveInboundChannel } from './mediator';
 
@@ -155,4 +157,50 @@ export async function handleMetaWebhookPost(req: Request, res: Response): Promis
   const parsed = JSON.parse(rawBody.toString('utf8')) as Record<string, unknown>;
   await processMetaWebhookPayload(parsed);
   res.status(200).json({ ok: true });
+}
+
+export async function handleEmbeddedSignupConnect(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const env = getEnv();
+  if (!env.META_COEXISTENCE_ENABLED) {
+    res.status(503).json({ error: 'META_COEXISTENCE_DISABLED' });
+    return;
+  }
+
+  const { code, phone_number_id, waba_id, display_phone } = req.body as {
+    code?: string;
+    phone_number_id?: string;
+    waba_id?: string;
+    display_phone?: string;
+  };
+
+  if (!code || !phone_number_id) {
+    res.status(400).json({ error: 'CODE_AND_PHONE_NUMBER_ID_REQUIRED' });
+    return;
+  }
+
+  const adapter = new WhatsAppCloudAdapter();
+  const { accessToken } = await adapter.exchangeEmbeddedSignupCode(code);
+  const { cipher, iv, tag } = encryptWabaToken(accessToken);
+
+  const db = getVerifiedWorkerServiceClient();
+  const { error } = await db.from('barber_whatsapp_channels').upsert({
+    barber_id: req.barberId!,
+    mode: 'DEDICATED_COEXISTENCE',
+    phone_number_id,
+    waba_id: waba_id ?? null,
+    display_phone: display_phone ?? null,
+    connection_status: 'CONNECTED',
+    waba_access_token_enc: `\\x${cipher.toString('hex')}`,
+    waba_token_iv: `\\x${iv.toString('hex')}`,
+    waba_token_tag: `\\x${tag.toString('hex')}`,
+    encryption_key_version: 1,
+    updated_at: new Date().toISOString(),
+  });
+
+  if (error) {
+    res.status(409).json({ error: error.message });
+    return;
+  }
+
+  res.status(200).json({ ok: true, mode: 'DEDICATED_COEXISTENCE', connection_status: 'CONNECTED' });
 }
