@@ -884,8 +884,46 @@ body.is-workspace {
   .ws-hide-mobile {
     display: none !important;
   }
+  .ws-topbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .ws-topbar-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .ws-date-widget {
+    flex: 1;
+    justify-content: space-between;
+  }
+  .ws-topbar-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .ws-topbar-actions .ws-btn {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
   .ws-content {
-    padding: 14px 14px 24px;
+    padding: 12px 12px 20px;
+  }
+  .ws-panel {
+    padding: 14px;
+  }
+  .ws-day-carousel {
+    grid-template-columns: repeat(7, minmax(68px, 1fr));
+    -webkit-overflow-scrolling: touch;
+  }
+  .ws-slot-row {
+    grid-template-columns: 50px 1fr;
+    gap: 8px;
+  }
+  .ws-settings-grid,
+  .ws-services-grid,
+  .ws-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
   .ws-modal-backdrop {
     align-items: flex-end;

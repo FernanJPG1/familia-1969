@@ -618,8 +618,17 @@ body.is-workspace {
   .ws-mobile-nav {
     display: flex;
   }
+  .ws-topbar {
+    padding: 10px 12px;
+  }
   .ws-content {
-    padding: 14px 14px 24px;
+    padding: 12px 12px 20px;
+  }
+  .ws-panel {
+    padding: 14px;
+  }
+  .ws-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
   .ws-modal-backdrop {
     align-items: flex-end;
