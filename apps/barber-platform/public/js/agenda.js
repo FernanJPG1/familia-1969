@@ -21,6 +21,7 @@ const STATUS_LABELS = {
 
 const ORIGIN_LABELS = {
   MANUAL: 'Manual',
+  MANUAL_BARBER: 'Manual',
   WHATSAPP_BOT: 'WhatsApp',
   WHATSAPP: 'WhatsApp',
 };
