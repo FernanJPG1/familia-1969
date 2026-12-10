@@ -1,39 +1,56 @@
-export async function initBilling(token, profile, publicConfig) {
+import { apiFetch, escapeHtml, workspaceState } from './state.js';
+
+export function renderBilling() {
   const card = document.getElementById('billingCard');
-  const enabled = Boolean(publicConfig.billingCheckoutEnabled);
+  const profile = workspaceState.profile;
+  const publicConfig = workspaceState.publicConfig;
+  if (!card || !profile) return;
+
+  const enabled = Boolean(publicConfig?.billingCheckoutEnabled);
+  const limitLabel = profile.quota.limit >= 1000000 ? 'Ilimitadas' : profile.quota.limit;
 
   card.innerHTML = `
-    <h3 style="margin-bottom:10px;">Suscripción y Facturación (Wompi COP)</h3>
-    <p style="font-size:0.9rem;color:var(--text-secondary);margin-bottom:12px;">
-      Plan guardado: <strong>${profile.barber.paid_plan.toUpperCase()}</strong> · Renovación: <strong>${profile.barber.renewal_mode}</strong>
+    <div class="ws-panel-header">
+      <h3 class="ws-panel-title">Suscripción y Plan (Wompi COP)</h3>
+      <span class="ws-status-pill">${escapeHtml(profile.quota.effectivePlan.toUpperCase())}</span>
+    </div>
+
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:8px;">
+      Plan guardado: <strong style="color:var(--text-primary);">${escapeHtml(profile.barber.paid_plan.toUpperCase())}</strong> · Renovación: <strong style="color:var(--text-primary);">${escapeHtml(profile.barber.renewal_mode)}</strong>
     </p>
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;">
+      Citas bot esta semana (${escapeHtml(profile.quota.week)}): <strong style="color:var(--text-primary);">${profile.quota.used} / ${limitLabel}</strong>
+    </p>
+
     ${
       enabled
         ? `<div style="display:flex;gap:10px;flex-wrap:wrap;">
-             <button id="buyInicioBtn" class="btn btn-gold" type="button">Pagar Inicio ($69,900/mes)</button>
-             <button id="buyPremiumBtn" class="btn btn-ghost" type="button">Pagar Premium ($99,900/mes)</button>
+             <button id="buyInicioBtn" class="ws-btn ws-btn-gold" type="button">Pagar Inicio ($69,900/mes)</button>
+             <button id="buyPremiumBtn" class="ws-btn ws-btn-primary" type="button">Pagar Premium ($99,900/mes)</button>
            </div>`
-        : `<p class="badge-warn">Checkout comercial en preparación (pre-RUT). Tu cuenta opera con cuotas activas sin cobros.</p>`
+        : `<div style="padding:10px 12px;border-radius:10px;background:var(--ws-gold-soft);color:var(--ws-gold);font-size:12.5px;font-weight:700;">
+             Checkout comercial en preparación (pre-RUT). Tu cuenta opera con cuotas activas sin cobros.
+           </div>`
     }
+    <p id="billingFeedback" class="ws-feedback"></p>
   `;
 
   async function startCheckout(planSlug) {
-    const res = await fetch('/api/billing/checkout-session', {
+    const fb = card.querySelector('#billingFeedback');
+    const res = await apiFetch('/api/billing/checkout-session', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
       body: JSON.stringify({ plan_slug: planSlug, cycle: 'monthly' }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      alert(data.error || 'Error iniciando checkout');
+      fb.className = 'ws-feedback error';
+      fb.textContent = data.error || 'Error iniciando checkout';
       return;
     }
-    alert(`Referencia Wompi lista: ${data.reference}`);
+    fb.className = 'ws-feedback ok';
+    fb.textContent = `Referencia Wompi lista: ${data.reference}`;
   }
 
-  document.getElementById('buyInicioBtn')?.addEventListener('click', () => startCheckout('inicio'));
-  document.getElementById('buyPremiumBtn')?.addEventListener('click', () => startCheckout('premium'));
+  card.querySelector('#buyInicioBtn')?.addEventListener('click', () => startCheckout('inicio'));
+  card.querySelector('#buyPremiumBtn')?.addEventListener('click', () => startCheckout('premium'));
 }

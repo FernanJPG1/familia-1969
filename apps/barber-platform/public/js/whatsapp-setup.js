@@ -1,49 +1,167 @@
-export async function initWhatsappSetup(token, profile, publicConfig) {
-  const card = document.getElementById('whatsappCard');
-  const slug = profile.barber.slug;
-  const e164 = (publicConfig.sharedWhatsappE164 || '').replace(/\D/g, '');
-  const deepLink = e164
-    ? `https://wa.me/${e164}?text=${encodeURIComponent(`RESERVAR-${slug}`)}`
-    : `RESERVAR-${slug}`;
+import {
+  apiFetch,
+  escapeHtml,
+  getSharedWhatsappDeepLink,
+  refreshProfile,
+  workspaceState,
+} from './state.js';
 
+export function renderWhatsappAndProfile() {
+  const waCard = document.getElementById('whatsappCard');
+  const profileCard = document.getElementById('profileSettingsCard');
+  const profile = workspaceState.profile;
+  const publicConfig = workspaceState.publicConfig;
+  if (!waCard || !profile) return;
+
+  const deepLink = getSharedWhatsappDeepLink();
   const channel = profile.channel ?? {
     mode: 'SHARED_PLATFORM',
     connection_status: 'SHARED_PLATFORM',
     monthly_utility_count: 0,
   };
 
-  card.innerHTML = `
-    <h3 style="margin-bottom:10px;">Canal de WhatsApp</h3>
-    <p style="font-size:0.9rem;color:var(--text-secondary);margin-bottom:10px;">
-      Estado: <strong>${channel.connection_status}</strong> · Recordatorios este mes: <strong>${channel.monthly_utility_count} / 1,500</strong>
-    </p>
-    <p style="font-size:0.88rem;margin-bottom:8px;">Enlace directo compartido para tus clientes:</p>
-    <code style="display:block;padding:10px;background:var(--bg-elevated);border-radius:8px;word-break:break-all;font-size:0.82rem;margin-bottom:12px;">${deepLink}</code>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-      <button id="testWaCodeBtn" class="btn btn-ghost" type="button">Probar código por WhatsApp</button>
-      <span id="waTestMsg" style="font-size:0.82rem;color:var(--text-secondary);"></span>
+  waCard.innerHTML = `
+    <div class="ws-panel-header">
+      <h3 class="ws-panel-title">Canal de WhatsApp</h3>
+      <span class="ws-status-pill completed">${escapeHtml(channel.connection_status)}</span>
     </div>
+
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
+      Recordatorios este mes: <strong style="color:var(--text-primary);">${channel.monthly_utility_count} / 1,500</strong>
+    </p>
+
+    <label class="ws-field-label">Enlace directo compartido para tus clientes</label>
+    <code style="display:block;padding:10px;background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:10px;word-break:break-all;font-size:12px;margin-bottom:10px;color:var(--ws-accent-cyan);">${escapeHtml(deepLink)}</code>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <button id="settingsCopyWaBtn" class="ws-btn ws-btn-wa" type="button">Copiar enlace</button>
+      <button id="testWaCodeBtn" class="ws-btn" type="button">Enviar código OTP de prueba</button>
+    </div>
+
+    <form id="confirmWaOtpForm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <input class="ws-input" name="code" placeholder="Código OTP (6 dígitos)" maxlength="6" style="margin:0;flex:1;min-width:160px;" required />
+      <button class="ws-btn ws-btn-primary" type="submit">Verificar WhatsApp</button>
+    </form>
+    <p id="waTestMsg" class="ws-feedback"></p>
+
     ${
-      publicConfig.metaCoexistenceEnabled
-        ? '<button id="embeddedSignupBtn" class="btn btn-gold" style="margin-top:12px;" type="button">Conectar número propio (Meta Coexistence)</button>'
-        : '<p style="margin-top:12px;font-size:0.82rem;color:var(--text-secondary);">Conexión de número propio (Coexistence) habilitada tras aprobación Meta Tech Provider.</p>'
+      publicConfig?.metaCoexistenceEnabled
+        ? '<button id="embeddedSignupBtn" class="ws-btn ws-btn-gold" style="margin-top:12px;width:100%;" type="button">Conectar número propio (Meta Coexistence)</button>'
+        : '<p style="margin-top:12px;font-size:12px;color:var(--text-secondary);">Conexión de número propio (Coexistence) habilitada tras aprobación Meta Tech Provider.</p>'
     }
   `;
 
-  document.getElementById('testWaCodeBtn')?.addEventListener('click', async () => {
-    const msgEl = document.getElementById('waTestMsg');
-    if (!profile.barber.public_phone) {
-      msgEl.textContent = 'Agrega primero tu teléfono en configuración.';
+  waCard.querySelector('#settingsCopyWaBtn')?.addEventListener('click', async () => {
+    const msgEl = waCard.querySelector('#waTestMsg');
+    try {
+      await navigator.clipboard.writeText(deepLink);
+      msgEl.className = 'ws-feedback ok';
+      msgEl.textContent = 'Enlace de WhatsApp copiado al portapapeles.';
+    } catch {
+      msgEl.className = 'ws-feedback error';
+      msgEl.textContent = 'No se pudo copiar automáticamente; selecciona el enlace manualmente.';
+    }
+  });
+
+  waCard.querySelector('#testWaCodeBtn')?.addEventListener('click', async () => {
+    const msgEl = waCard.querySelector('#waTestMsg');
+    const phone = profile.barber.public_phone;
+    if (!phone) {
+      msgEl.className = 'ws-feedback error';
+      msgEl.textContent = 'Guarda primero tu número de WhatsApp en Perfil de la Barbería.';
       return;
     }
-    const res = await fetch('/api/barber/verify/send', {
+    const res = await apiFetch('/api/barber/verify/send', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ channel: 'whatsapp', target: profile.barber.public_phone }),
+      body: JSON.stringify({ channel: 'whatsapp', target: phone }),
     });
-    const data = await res.json();
-    msgEl.textContent = res.ok
-      ? 'Código enviado a tu WhatsApp.'
-      : `Falta configurar Meta en Vercel (${data.error}).`;
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      msgEl.className = 'ws-feedback ok';
+      msgEl.textContent = 'Código enviado a tu WhatsApp. Ingrésalo abajo para confirmar.';
+    } else {
+      msgEl.className = 'ws-feedback error';
+      msgEl.textContent = data.error || 'No se pudo enviar el código OTP.';
+    }
   });
+
+  waCard.querySelector('#confirmWaOtpForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msgEl = waCard.querySelector('#waTestMsg');
+    const code = String(new FormData(e.target).get('code') || '').trim();
+    const res = await apiFetch('/api/barber/verify/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ channel: 'whatsapp', code }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      msgEl.className = 'ws-feedback ok';
+      msgEl.textContent = 'WhatsApp verificado correctamente.';
+      await refreshProfile();
+    } else {
+      msgEl.className = 'ws-feedback error';
+      msgEl.textContent = data.error || 'Código inválido o expirado.';
+    }
+  });
+
+  if (profileCard) {
+    const sched = profile.barber.work_schedule || {};
+    profileCard.innerHTML = `
+      <div class="ws-panel-header">
+        <h3 class="ws-panel-title">Perfil y Horario de la Barbería</h3>
+      </div>
+      <form id="barberProfileForm">
+        <label class="ws-field-label">Tu nombre</label>
+        <input class="ws-input" name="display_name" value="${escapeHtml(profile.barber.display_name || '')}" required />
+
+        <label class="ws-field-label">Nombre de la barbería</label>
+        <input class="ws-input" name="shop_name" value="${escapeHtml(profile.barber.shop_name || '')}" required />
+
+        <label class="ws-field-label">WhatsApp público (+57)</label>
+        <input class="ws-input" name="public_phone" type="tel" value="${escapeHtml(profile.barber.public_phone || '')}" />
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label class="ws-field-label">Hora apertura</label>
+            <input class="ws-input" name="open_time" type="time" value="${escapeHtml(sched.open_time || '08:00')}" />
+          </div>
+          <div>
+            <label class="ws-field-label">Hora cierre</label>
+            <input class="ws-input" name="close_time" type="time" value="${escapeHtml(sched.close_time || '20:00')}" />
+          </div>
+        </div>
+
+        <p id="profileSaveMsg" class="ws-feedback"></p>
+        <button class="ws-btn ws-btn-primary" type="submit" style="width:100%;">Guardar Perfil</button>
+      </form>
+    `;
+
+    profileCard.querySelector('#barberProfileForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = profileCard.querySelector('#profileSaveMsg');
+      const form = new FormData(e.target);
+      const res = await apiFetch('/api/barber/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          display_name: String(form.get('display_name') || '').trim(),
+          shop_name: String(form.get('shop_name') || '').trim(),
+          public_phone: String(form.get('public_phone') || '').trim(),
+          work_schedule: {
+            ...sched,
+            open_time: String(form.get('open_time') || '08:00'),
+            close_time: String(form.get('close_time') || '20:00'),
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        msgEl.className = 'ws-feedback error';
+        msgEl.textContent = data.error || 'No se pudo actualizar el perfil.';
+        return;
+      }
+      msgEl.className = 'ws-feedback ok';
+      msgEl.textContent = 'Perfil y horario guardados.';
+      await refreshProfile();
+    });
+  }
 }

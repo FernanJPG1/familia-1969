@@ -6,42 +6,39 @@
   <title>Panel de Barbero — FAMILIA 1969</title>
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/workspace.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, sans-serif; background: var(--bg-canvas); color: var(--text-primary); min-height: 100vh; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface); }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg-canvas); color: var(--text-primary); min-height: 100vh; }
     .brand { font-weight: 800; color: #F59E0B; letter-spacing: 0.08em; }
-    .container { max-width: 1080px; margin: 0 auto; padding: 24px 20px; }
-    .card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 22px; margin-bottom: 18px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+    .auth-container { max-width: 1080px; margin: 0 auto; padding: 24px 20px; }
+    .card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
     .btn { padding: 11px 16px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; }
     .btn-gold { background: var(--cta-brand-gold-bg); color: var(--cta-brand-gold-fg); width: 100%; }
     .btn-ghost { background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-subtle); }
     .input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-elevated); color: var(--text-primary); margin: 6px 0 12px; }
-    .hidden { display: none; }
-    .badge-warn { background: var(--status-warning-bg); color: var(--status-warning-fg); padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; }
     .switch-link { margin-top: 14px; text-align: center; font-size: 0.9rem; color: var(--text-secondary); }
     .switch-link a { color: #F59E0B; font-weight: 700; cursor: pointer; text-decoration: underline; }
     .msg-error { margin-top: 12px; color: #FCA5A5; font-size: 0.9rem; }
   </style>
 </head>
 <body>
-  <header class="topbar">
+  <!-- Topbar exclusiva para Auth / Onboarding -->
+  <header class="auth-topbar">
     <a class="brand" href="/" style="display:inline-flex;align-items:center;gap:10px;text-decoration:none;">
       <img src="/assets/brand/familia1969-mark-gold.png" alt="Logo FAMILIA 1969" width="34" height="34" style="border-radius:50%;object-fit:cover;border:1px solid rgba(245,158,11,0.4);" />
       <span>FAMILIA 1969 · BARBER WORKSPACE</span>
     </a>
     <div style="display:flex;gap:10px;align-items:center;">
-      <button id="themeToggleBtn" class="btn btn-ghost" type="button">Modo Día</button>
-      <button id="logoutBtn" class="btn btn-ghost hidden" type="button">Salir</button>
+      <button id="authThemeToggleBtn" class="btn btn-ghost" type="button">Modo Día</button>
     </div>
   </header>
 
-  <main class="container">
+  <main class="auth-container">
     <!-- Vista separada 1: Iniciar Sesión -->
     <section id="loginSection" class="card hidden" style="max-width:440px;margin:32px auto;">
       <h2 style="margin-bottom:6px;">Iniciar sesión</h2>
-      <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:16px;">Ingresa a la agenda y bot WhatsApp de tu barbería.</p>
+      <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:16px;">Ingresa a la agenda y canal de citas de tu barbería.</p>
       <form id="loginForm">
         <label>Correo electrónico</label>
         <input id="loginEmail" class="input" type="email" placeholder="barbero@ejemplo.com" required />
@@ -94,26 +91,171 @@
       <button id="createProfileBtn" class="btn btn-gold" type="button">Guardar y entrar al panel</button>
       <p id="onboardingMsg" class="msg-error"></p>
     </section>
+  </main>
 
-    <section id="workspaceSection" class="hidden">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-          <div>
-            <h2 id="shopTitle">Mi Barbería</h2>
-            <p id="quotaText" style="color:var(--text-secondary);margin-top:4px;">Cargando cuota semanal...</p>
+  <!-- Panel Principal del Barbero (Estilo Despliegue Inicial sin Consola Bot) -->
+  <section id="workspaceSection" class="ws-shell hidden">
+    <div id="drawerBackdrop" class="ws-drawer-backdrop"></div>
+
+    <!-- Barra Lateral -->
+    <aside id="wsSidebar" class="ws-sidebar">
+      <div class="ws-sidebar-brand">
+        <div class="ws-brand-logo">
+          <img src="/assets/brand/familia1969-mark-gold.png" alt="FAMILIA 1969" />
+        </div>
+        <div>
+          <div class="ws-brand-title">FAMILIA 1969</div>
+          <div class="ws-brand-sub">BARBER CLUB</div>
+        </div>
+        <button id="closeSidebarBtn" class="ws-sidebar-close" type="button" aria-label="Cerrar menú">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="ws-profile-card">
+        <div class="ws-avatar" id="sidebarAvatar">BR</div>
+        <div style="min-width:0;">
+          <div class="ws-profile-name" id="sidebarBarberName">Barbero</div>
+          <div class="ws-profile-shop" id="sidebarShopName">
+            <span class="ws-pulse-dot"></span>
+            <span>Mi Barbería</span>
           </div>
-          <span id="graceBadge" class="badge-warn hidden">Período de gracia activo (3 días)</span>
         </div>
       </div>
 
-      <div class="grid">
-        <div class="card" id="agendaCard"></div>
-        <div class="card" id="servicesCard"></div>
-        <div class="card" id="whatsappCard"></div>
-        <div class="card" id="billingCard"></div>
+      <nav class="ws-nav" aria-label="Módulos del Barbero">
+        <div class="ws-nav-heading">Módulos</div>
+
+        <button class="ws-nav-item active" type="button" data-tab="agenda">
+          <span class="ws-nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </span>
+          <span>Agenda</span>
+          <span class="ws-nav-badge emerald" id="navAgendaCount">0</span>
+        </button>
+
+        <button class="ws-nav-item" type="button" data-tab="services">
+          <span class="ws-nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg>
+          </span>
+          <span>Servicios</span>
+          <span class="ws-nav-badge" id="navServicesCount">0</span>
+        </button>
+
+        <button class="ws-nav-item" type="button" data-tab="caja">
+          <span class="ws-nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><path d="M16 3H4a2 2 0 0 0-2 2v2"/><circle cx="16" cy="14" r="1.5" fill="currentColor"/></svg>
+          </span>
+          <span>Caja</span>
+        </button>
+
+        <button class="ws-nav-item" type="button" data-tab="settings">
+          <span class="ws-nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.04 1.51 1.1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          </span>
+          <span>WhatsApp y Plan</span>
+        </button>
+      </nav>
+
+      <div class="ws-sidebar-footer">
+        <div class="ws-quota-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <strong id="sidebarPlanLabel">PLAN</strong>
+            <span id="sidebarQuotaLabel">0 / 0</span>
+          </div>
+          <div class="ws-quota-bar">
+            <div id="sidebarQuotaFill" class="ws-quota-fill" style="width:0%;"></div>
+          </div>
+          <div id="graceBadge" class="hidden" style="margin-top:6px;color:var(--ws-gold);font-weight:700;">Período de gracia activo</div>
+        </div>
       </div>
-    </section>
-  </main>
+    </aside>
+
+    <!-- Área Principal -->
+    <div class="ws-main">
+      <header class="ws-topbar">
+        <div class="ws-topbar-left">
+          <button id="openSidebarBtn" class="ws-mobile-menu-btn" type="button" aria-label="Abrir menú">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+
+          <div class="ws-date-widget">
+            <button id="prevDayBtn" class="ws-icon-btn" type="button" title="Día anterior">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span id="topbarDateLabel" class="ws-date-label">Hoy</span>
+            <button id="nextDayBtn" class="ws-icon-btn" type="button" title="Día siguiente">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+            <button id="todayBtn" class="ws-today-btn" type="button">Hoy</button>
+          </div>
+        </div>
+
+        <div class="ws-topbar-kpis">
+          <div class="ws-kpi-item">
+            <span class="ws-kpi-label">Caja Hoy:</span>
+            <span class="ws-kpi-val cyan" id="topbarRevenue">$0</span>
+          </div>
+          <div class="ws-kpi-divider"></div>
+          <div class="ws-kpi-item">
+            <span class="ws-kpi-label">Citas Hoy:</span>
+            <span class="ws-kpi-val" id="topbarBookings">0</span>
+          </div>
+        </div>
+
+        <div class="ws-topbar-actions">
+          <button id="topbarPlanPill" class="ws-plan-pill ws-hide-mobile" type="button" title="Ver Plan y Cuota">Plan · 0/0</button>
+          <button id="copyWaLinkBtn" class="ws-btn ws-btn-wa" type="button" title="Copiar enlace de reservas WhatsApp">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span class="ws-hide-mobile">Copiar WhatsApp</span>
+          </button>
+          <button id="quickNewServiceBtn" class="ws-btn ws-hide-mobile" type="button">+ Corte</button>
+          <button id="quickNewBookingBtn" class="ws-btn ws-btn-primary" type="button">+ Cita</button>
+          <button id="syncWorkspaceBtn" class="ws-icon-btn" type="button" title="Sincronizar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+          </button>
+          <button id="themeToggleBtn" class="ws-btn" type="button">Modo Día</button>
+          <button id="logoutBtn" class="ws-btn ws-btn-danger" type="button">Salir</button>
+        </div>
+      </header>
+
+      <div class="ws-content">
+        <div id="tab-agenda-view" class="ws-tab-pane"></div>
+        <div id="tab-services-view" class="ws-tab-pane hidden"></div>
+        <div id="tab-caja-view" class="ws-tab-pane hidden"></div>
+        <div id="tab-settings-view" class="ws-tab-pane hidden">
+          <div class="ws-settings-grid">
+            <div class="ws-panel" id="whatsappCard"></div>
+            <div class="ws-panel" id="billingCard"></div>
+            <div class="ws-panel" id="profileSettingsCard"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navegación Inferior Móvil -->
+      <nav class="ws-mobile-nav" aria-label="Navegación móvil">
+        <button class="ws-mobile-nav-btn active" type="button" data-tab="agenda">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Agenda</span>
+        </button>
+        <button class="ws-mobile-nav-btn" type="button" data-tab="services">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg>
+          <span>Servicios</span>
+        </button>
+        <button class="ws-mobile-nav-btn" type="button" data-tab="caja">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><circle cx="16" cy="14" r="1.5" fill="currentColor"/></svg>
+          <span>Caja</span>
+        </button>
+        <button class="ws-mobile-nav-btn" type="button" data-tab="settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.04 1.51 1.1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          <span>WhatsApp</span>
+        </button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- Host de Modales / Bottom Sheets -->
+  <div id="workspaceModalHost" class="ws-modal-backdrop hidden"></div>
 
   <script type="module" src="/js/auth.js"></script>
 </body>
