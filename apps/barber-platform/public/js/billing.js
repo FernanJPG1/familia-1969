@@ -7,7 +7,13 @@ export function renderBilling() {
   if (!card || !profile) return;
 
   const enabled = Boolean(publicConfig?.billingCheckoutEnabled);
-  const limitLabel = profile.quota.limit >= 1000000 ? 'Ilimitadas' : profile.quota.limit;
+  const rawLimit = profile.quota.limit;
+  const isUnlimited =
+    rawLimit === null ||
+    rawLimit === undefined ||
+    !Number.isFinite(Number(rawLimit)) ||
+    Number(rawLimit) >= 1000000;
+  const limitLabel = isUnlimited ? '∞ (Ilimitadas)' : String(rawLimit);
   const isLifetime = Boolean(profile.barber.is_vip_lifetime);
   const effPlan = String(profile.quota.effectivePlan || 'basico').toLowerCase();
   const isPaidVip = !isLifetime && (effPlan === 'inicio' || effPlan === 'premium');

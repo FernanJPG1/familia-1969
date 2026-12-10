@@ -134,10 +134,22 @@ function updateShellChrome() {
     shopEl.innerHTML = `<span class="ws-pulse-dot"></span><span>${shopName.replace(/</g, '&lt;')}</span>`;
   }
 
-  const limit = Number(profile.quota.limit || 0);
+  const rawLimit = profile.quota.limit;
+  const isUnlimited =
+    rawLimit === null ||
+    rawLimit === undefined ||
+    !Number.isFinite(Number(rawLimit)) ||
+    Number(rawLimit) >= 1000000;
+  const limit = isUnlimited ? Infinity : Number(rawLimit);
   const used = Number(profile.quota.used || 0);
-  const limitLabel = limit >= 1000000 ? 'Ilimitadas' : limit;
-  const pct = limit >= 1000000 ? 15 : limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const limitLabel = isUnlimited ? '∞' : String(limit);
+  const pct = isUnlimited
+    ? used > 0
+      ? Math.min(100, used * 4)
+      : 0
+    : limit > 0
+    ? Math.min(100, Math.round((used / limit) * 100))
+    : 0;
 
   const isLifetime = Boolean(profile.barber.is_vip_lifetime);
   const effPlan = String(profile.quota.effectivePlan || 'basico').toLowerCase();
