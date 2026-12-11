@@ -1,6 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { WhatsAppCloudAdapter } from './cloud.adapter';
 import { ResolvedChannel } from './mediator';
+import { MAX_INTERACTIVE_BODY_LENGTH, renderBotTemplate } from './templates';
 
 export type FsmState =
   | 'IDLE'
@@ -28,20 +29,30 @@ export function formatColombiaPhoneDisplay(rawPhone: string): string {
   return rawPhone || 'nuestro WhatsApp directo';
 }
 
-export function buildQuotaHandoffReply(channel: ResolvedChannel): string {
+export function buildQuotaHandoffReply(channel: ResolvedChannel, clientName = 'Cliente'): string {
   const phoneDigits = channel.publicPhone.replace(/\D/g, '');
-  if (channel.mode === 'SHARED_PLATFORM') {
-    const waLink = phoneDigits ? `https://wa.me/${phoneDigits.startsWith('57') ? phoneDigits : `57${phoneDigits}`}` : '';
-    const formattedPhone = formatColombiaPhoneDisplay(channel.publicPhone);
-    return (
-      `¡Hola! En ${channel.shopName} atendemos tu solicitud directamente con el barbero. ` +
-      (waLink
-        ? `Escríbele aquí: ${waLink} o llámalo al ${formattedPhone} para confirmar tu horario.`
-        : `Comunícate al ${formattedPhone} para confirmar tu horario.`)
-    );
-  }
+  const waLink = phoneDigits
+    ? `https://wa.me/${phoneDigits.startsWith('57') ? phoneDigits : `57${phoneDigits}`}`
+    : '';
+  const formattedPhone = formatColombiaPhoneDisplay(channel.publicPhone);
+  const defaultReply =
+    channel.mode === 'SHARED_PLATFORM'
+      ? `¡Hola! En ${channel.shopName} atendemos tu solicitud directamente con el barbero. ` +
+        (waLink
+          ? `Escríbele aquí: ${waLink} o llámalo al ${formattedPhone} para confirmar tu horario.`
+          : `Comunícate al ${formattedPhone} para confirmar tu horario.`)
+      : `¡Hola! Un barbero de ${channel.shopName} tomará tu solicitud personalmente en este chat en unos momentos.`;
 
-  return `¡Hola! Un barbero de ${channel.shopName} tomará tu solicitud personalmente en este chat en unos momentos.`;
+  return renderBotTemplate(
+    channel.handoffMessage,
+    defaultReply,
+    {
+      cliente: clientName,
+      barberia: channel.shopName,
+      enlace: waLink || formattedPhone,
+    },
+    4096
+  );
 }
 
 export async function handleFsmTurn(
@@ -110,6 +121,19 @@ export async function handleFsmTurn(
     .eq('client_wa_id', input.clientWaId)
     .maybeSingle();
 
+  if (channel.botEnabled === false) {
+    if (channel.mode === 'DEDICATED_COEXISTENCE') {
+      return { action: 'PAUSED_SKIP' };
+    }
+    await adapter.sendText(
+      channel.replyPhoneNumberId,
+      channel.replyAccessToken,
+      input.clientWaId,
+      buildQuotaHandoffReply(channel, input.clientName)
+    );
+    return { action: 'BOT_DISABLED_HANDOFF' };
+  }
+
   if (session?.bot_paused_until && new Date(session.bot_paused_until).getTime() > now.getTime()) {
     return { action: 'PAUSED_SKIP' };
   }
@@ -143,11 +167,18 @@ export async function handleFsmTurn(
       last_interaction_at: now.toISOString(),
     });
 
+    const welcomeBody = renderBotTemplate(
+      channel.welcomeMessage,
+      '¡Hola {cliente}! Bienvenido a {barberia}. Selecciona el servicio que deseas agendar:',
+      { cliente: input.clientName, barberia: channel.shopName },
+      MAX_INTERACTIVE_BODY_LENGTH
+    );
+
     await adapter.sendListMenu(
       channel.replyPhoneNumberId,
       channel.replyAccessToken,
       input.clientWaId,
-      `¡Hola ${input.clientName}! Bienvenido a ${channel.shopName}. Selecciona el servicio que deseas agendar:`,
+      welcomeBody,
       'Ver servicios',
       services.map((s) => ({
         id: `SVC:${s.id}`,
@@ -160,6 +191,14 @@ export async function handleFsmTurn(
 
   if (currentState === 'SELECTING_SERVICE' && input.interactiveId?.startsWith('SVC:')) {
     const serviceId = input.interactiveId.slice('SVC:'.length);
+    const { data: svc } = await db
+      .from('services')
+      .select('name')
+      .eq('id', serviceId)
+      .eq('barber_id', channel.barberId)
+      .maybeSingle();
+    const serviceName = svc?.name ?? 'tu servicio';
+
     // Propose next 3 hourly slots starting next hour in Bogota
     const baseHour = new Date(now.getTime() + 2 * 60 * 60 * 1000);
     baseHour.setUTCMinutes(0, 0, 0);
@@ -178,7 +217,7 @@ export async function handleFsmTurn(
       barber_id: channel.barberId,
       client_wa_id: input.clientWaId,
       fsm_state: 'SELECTING_SLOT',
-      draft_payload: { serviceId },
+      draft_payload: { serviceId, serviceName },
       last_interaction_at: now.toISOString(),
     });
 
@@ -223,11 +262,44 @@ export async function handleFsmTurn(
         draft_payload: {},
         last_interaction_at: now.toISOString(),
       });
+      const slotDate = new Date(startsAt);
+      const fecha = Number.isNaN(slotDate.getTime())
+        ? ''
+        : slotDate.toLocaleDateString('es-CO', {
+            timeZone: 'America/Bogota',
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+          });
+      const hora = Number.isNaN(slotDate.getTime())
+        ? ''
+        : slotDate.toLocaleTimeString('es-CO', {
+            timeZone: 'America/Bogota',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+          });
+      const renderedConfirm = renderBotTemplate(
+        channel.bookingConfirmationMessage,
+        '¡Listo! Tu cita en {barberia} quedó confirmada.',
+        {
+          cliente: input.clientName,
+          barberia: channel.shopName,
+          servicio: draft.serviceName ?? 'tu servicio',
+          fecha,
+          hora,
+        },
+        4000
+      );
+      const confirmBody = /\bPARAR\b/i.test(renderedConfirm)
+        ? renderedConfirm
+        : `${renderedConfirm} Para cancelar recordatorios responde PARAR.`;
+
       await adapter.sendText(
         channel.replyPhoneNumberId,
         channel.replyAccessToken,
         input.clientWaId,
-        `¡Listo! Tu cita en ${channel.shopName} quedó confirmada. Para cancelar recordatorios responde PARAR.`
+        confirmBody
       );
       return { action: 'BOOKED' };
     }
@@ -249,7 +321,7 @@ export async function handleFsmTurn(
         channel.replyPhoneNumberId,
         channel.replyAccessToken,
         input.clientWaId,
-        buildQuotaHandoffReply(channel)
+        buildQuotaHandoffReply(channel, input.clientName)
       );
       return { action: 'QUOTA_HANDOFF' };
     }

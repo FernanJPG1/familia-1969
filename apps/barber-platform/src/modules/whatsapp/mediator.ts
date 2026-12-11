@@ -9,6 +9,10 @@ export interface ResolvedChannel {
   mode: 'SHARED_PLATFORM' | 'DEDICATED_COEXISTENCE';
   replyPhoneNumberId: string;
   replyAccessToken: string;
+  botEnabled: boolean;
+  welcomeMessage: string | null;
+  bookingConfirmationMessage: string | null;
+  handoffMessage: string | null;
 }
 
 export function extractBarberSlugFromText(text: string): string | null {
@@ -20,14 +24,17 @@ export async function resolveInboundChannel(
   db: SupabaseClient,
   inboundPhoneNumberId: string,
   clientWaId: string,
-  textBody: string
+  textBody: string,
+  interactiveId?: string
 ): Promise<ResolvedChannel | null> {
   const env = getEnv();
 
   if (inboundPhoneNumberId !== env.PLATFORM_SHARED_WA_PHONE_ID) {
     const { data: channel } = await db
       .from('barber_whatsapp_channels')
-      .select('barber_id, mode, waba_access_token_enc, waba_token_iv, waba_token_tag, barbers!inner(shop_name, public_phone)')
+      .select(
+        'barber_id, mode, bot_enabled, welcome_message, booking_confirmation_message, handoff_message, waba_access_token_enc, waba_token_iv, waba_token_tag, barbers!inner(shop_name, public_phone)'
+      )
       .eq('phone_number_id', inboundPhoneNumberId)
       .maybeSingle();
 
@@ -49,13 +56,35 @@ export async function resolveInboundChannel(
       mode: 'DEDICATED_COEXISTENCE',
       replyPhoneNumberId: inboundPhoneNumberId,
       replyAccessToken: token,
+      botEnabled: channel.bot_enabled ?? true,
+      welcomeMessage: channel.welcome_message ?? null,
+      bookingConfirmationMessage: channel.booking_confirmation_message ?? null,
+      handoffMessage: channel.handoff_message ?? null,
     };
   }
 
-  const slug = extractBarberSlugFromText(textBody);
   let barberId: string | null = null;
   let shopName = 'Barbería';
   let publicPhone = '';
+
+  if (interactiveId?.startsWith('CONFIRM_APT:') || interactiveId?.startsWith('CANCEL_APT:')) {
+    const aptId = interactiveId.slice(interactiveId.indexOf(':') + 1);
+    const { data: apt } = await db
+      .from('appointments')
+      .select('barber_id, barbers!inner(shop_name, public_phone), clients!inner(wa_id)')
+      .eq('id', aptId)
+      .eq('clients.wa_id', clientWaId)
+      .maybeSingle();
+
+    if (apt) {
+      const barber = Array.isArray(apt.barbers) ? apt.barbers[0] : apt.barbers;
+      barberId = apt.barber_id;
+      shopName = barber.shop_name;
+      publicPhone = barber.public_phone;
+    }
+  }
+
+  const slug = !barberId ? extractBarberSlugFromText(textBody) : null;
 
   if (slug) {
     const { data: barber } = await db
@@ -95,6 +124,12 @@ export async function resolveInboundChannel(
 
   if (!barberId) return null;
 
+  const { data: sharedChannel } = await db
+    .from('barber_whatsapp_channels')
+    .select('bot_enabled, welcome_message, booking_confirmation_message, handoff_message')
+    .eq('barber_id', barberId)
+    .maybeSingle();
+
   return {
     barberId,
     shopName,
@@ -102,5 +137,9 @@ export async function resolveInboundChannel(
     mode: 'SHARED_PLATFORM',
     replyPhoneNumberId: env.PLATFORM_SHARED_WA_PHONE_ID,
     replyAccessToken: env.META_SYSTEM_USER_TOKEN,
+    botEnabled: sharedChannel?.bot_enabled ?? true,
+    welcomeMessage: sharedChannel?.welcome_message ?? null,
+    bookingConfirmationMessage: sharedChannel?.booking_confirmation_message ?? null,
+    handoffMessage: sharedChannel?.handoff_message ?? null,
   };
 }

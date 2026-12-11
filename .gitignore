@@ -14,3 +14,5 @@ packages/*/dist/
 apps/*/dist/
 apps/*/public/css/tokens.css
 coverage/
+.vercel
+.env*

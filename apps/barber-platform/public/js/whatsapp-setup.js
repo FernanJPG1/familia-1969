@@ -18,16 +18,37 @@ export function renderWhatsappAndProfile() {
     mode: 'SHARED_PLATFORM',
     connection_status: 'SHARED_PLATFORM',
     monthly_utility_count: 0,
+    whatsapp_verified: false,
+    bot_enabled: true,
+    welcome_message: '',
+    booking_confirmation_message: '',
+    handoff_message: '',
   };
+  const botEnabled = channel.bot_enabled !== false;
+  const isVerified = Boolean(channel.whatsapp_verified);
 
   waCard.innerHTML = `
     <div class="ws-panel-header">
       <h3 class="ws-panel-title">Canal de WhatsApp</h3>
-      <span class="ws-status-pill completed">${escapeHtml(channel.connection_status)}</span>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <span class="ws-status-pill ${isVerified ? 'completed' : ''}">${isVerified ? 'Verificado' : 'Pendiente OTP'}</span>
+        <span class="ws-status-pill completed">${escapeHtml(channel.connection_status)}</span>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:10px;margin-bottom:12px;">
+      <div>
+        <div style="font-size:13px;font-weight:600;color:var(--text-primary);">Bot de respuestas automáticas</div>
+        <div style="font-size:11px;color:var(--text-secondary);">Se activa automáticamente al vincular o verificar tu número.</div>
+      </div>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--text-primary);">
+        <input id="botEnabledToggle" type="checkbox" ${botEnabled ? 'checked' : ''} />
+        <span>${botEnabled ? 'Activo' : 'Pausado'}</span>
+      </label>
     </div>
 
     <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px;">
-      Recordatorios este mes: <strong style="color:var(--text-primary);">${channel.monthly_utility_count} / 1,500</strong>
+      Recordatorios este mes: <strong style="color:var(--text-primary);">${channel.monthly_utility_count ?? 0} / 1,500</strong>
     </p>
 
     <label class="ws-field-label">Enlace directo compartido para tus clientes</label>
@@ -35,6 +56,11 @@ export function renderWhatsappAndProfile() {
 
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
       <button id="settingsCopyWaBtn" class="ws-btn ws-btn-wa" type="button">Copiar enlace</button>
+      ${
+        deepLink.startsWith('https://')
+          ? `<a class="ws-btn" href="${escapeHtml(deepLink)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Probar bot en WhatsApp</a>`
+          : ''
+      }
       <button id="testWaCodeBtn" class="ws-btn" type="button">Enviar código OTP de prueba</button>
     </div>
 
@@ -49,7 +75,70 @@ export function renderWhatsappAndProfile() {
         ? '<button id="embeddedSignupBtn" class="ws-btn ws-btn-gold" style="margin-top:12px;width:100%;" type="button">Conectar número propio (Meta Coexistence)</button>'
         : '<p style="margin-top:12px;font-size:12px;color:var(--text-secondary);">Conexión de número propio (Coexistence) habilitada tras aprobación Meta Tech Provider.</p>'
     }
+
+    <hr style="border:none;border-top:1px solid var(--border-subtle);margin:16px 0;" />
+
+    <form id="botMessagesForm">
+      <div style="font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:4px;">Mensajes predeterminados del Bot</div>
+      <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">
+        Deja un campo vacío para usar el mensaje estándar. Máximo 500 caracteres por mensaje.
+      </p>
+
+      <label class="ws-field-label">Saludo inicial (variables: <code>{cliente}</code>, <code>{barberia}</code>)</label>
+      <textarea class="ws-input" name="welcome_message" rows="2" maxlength="500" placeholder="¡Hola {cliente}! Bienvenido a {barberia}. Selecciona el servicio que deseas agendar:">${escapeHtml(channel.welcome_message || '')}</textarea>
+
+      <label class="ws-field-label">Confirmación de cita (variables: <code>{cliente}</code>, <code>{barberia}</code>, <code>{servicio}</code>, <code>{fecha}</code>, <code>{hora}</code>)</label>
+      <textarea class="ws-input" name="booking_confirmation_message" rows="2" maxlength="500" placeholder="¡Listo {cliente}! Tu cita de {servicio} en {barberia} el {fecha} a las {hora} quedó confirmada.">${escapeHtml(channel.booking_confirmation_message || '')}</textarea>
+
+      <label class="ws-field-label">Mensaje cuando el bot está pausado o sin cupo (variables: <code>{cliente}</code>, <code>{barberia}</code>, <code>{enlace}</code>)</label>
+      <textarea class="ws-input" name="handoff_message" rows="2" maxlength="500" placeholder="¡Hola {cliente}! En {barberia} te atendemos directo aquí: {enlace}">${escapeHtml(channel.handoff_message || '')}</textarea>
+
+      <button class="ws-btn ws-btn-primary" type="submit" style="width:100%;margin-top:6px;">Guardar mensajes predeterminados</button>
+      <p id="botMessagesFeedback" class="ws-feedback"></p>
+    </form>
   `;
+
+  waCard.querySelector('#botEnabledToggle')?.addEventListener('change', async (e) => {
+    const msgEl = waCard.querySelector('#waTestMsg');
+    const enabled = Boolean(e.target.checked);
+    const res = await apiFetch('/api/barber/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ bot_enabled: enabled }),
+    });
+    if (res.ok) {
+      msgEl.className = 'ws-feedback ok';
+      msgEl.textContent = enabled ? 'Bot activado.' : 'Bot pausado.';
+      await refreshProfile();
+      renderWhatsappAndProfile();
+    } else {
+      e.target.checked = !enabled;
+      msgEl.className = 'ws-feedback error';
+      msgEl.textContent = 'No se pudo actualizar el estado del bot.';
+    }
+  });
+
+  waCard.querySelector('#botMessagesForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fb = waCard.querySelector('#botMessagesFeedback');
+    const fd = new FormData(e.target);
+    const res = await apiFetch('/api/barber/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        welcome_message: String(fd.get('welcome_message') || ''),
+        booking_confirmation_message: String(fd.get('booking_confirmation_message') || ''),
+        handoff_message: String(fd.get('handoff_message') || ''),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      fb.className = 'ws-feedback ok';
+      fb.textContent = 'Mensajes predeterminados guardados.';
+      await refreshProfile();
+    } else {
+      fb.className = 'ws-feedback error';
+      fb.textContent = data.error || 'No se pudieron guardar los mensajes.';
+    }
+  });
 
   waCard.querySelector('#embeddedSignupBtn')?.addEventListener('click', () => {
     const msgEl = waCard.querySelector('#waTestMsg');
@@ -150,8 +239,11 @@ export function renderWhatsappAndProfile() {
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       msgEl.className = 'ws-feedback ok';
-      msgEl.textContent = 'WhatsApp verificado correctamente.';
+      msgEl.textContent = data.welcomeSent
+        ? '¡WhatsApp verificado y bot activado! Ya te enviamos el menú de prueba a tu WhatsApp.'
+        : '¡WhatsApp verificado y bot activado! Usa "Probar bot en WhatsApp" para iniciar el chat.';
       await refreshProfile();
+      renderWhatsappAndProfile();
     } else {
       msgEl.className = 'ws-feedback error';
       msgEl.textContent = data.error || 'Código inválido o expirado.';

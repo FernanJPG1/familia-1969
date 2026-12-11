@@ -100,8 +100,17 @@ export async function postProfileHandler(req: AuthenticatedRequest, res: Respons
 }
 
 export async function patchSettingsHandler(req: AuthenticatedRequest, res: Response): Promise<void> {
-  const updated = await updateBarberSettings(req.accessToken!, req.barberId!, req.body);
-  res.status(200).json({ barber: updated });
+  try {
+    const updated = await updateBarberSettings(req.accessToken!, req.barberId!, req.body ?? {});
+    res.status(200).json({ barber: updated });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'SETTINGS_UPDATE_FAILED';
+    if (msg.startsWith('TEMPLATE_TOO_LONG')) {
+      res.status(400).json({ error: msg });
+      return;
+    }
+    res.status(400).json({ error: msg });
+  }
 }
 
 export async function postConsentHandler(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -131,10 +140,15 @@ export async function postConfirmVerificationHandler(req: AuthenticatedRequest, 
     res.status(400).json({ error: 'CHANNEL_AND_CODE_REQUIRED' });
     return;
   }
-  const ok = confirmVerificationCode(req.barberId!, channel, code);
-  if (!ok) {
+  const result = await confirmVerificationCode(req.barberId!, channel, code);
+  if (!result.verified) {
     res.status(400).json({ error: 'INVALID_OR_EXPIRED_CODE' });
     return;
   }
-  res.status(200).json({ verified: true, channel });
+  res.status(200).json({
+    verified: true,
+    channel,
+    botEnabled: result.botEnabled ?? true,
+    welcomeSent: result.welcomeSent ?? false,
+  });
 }

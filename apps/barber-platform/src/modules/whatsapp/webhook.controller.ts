@@ -121,7 +121,7 @@ export async function processMetaWebhookPayload(
           String((interactive?.list_reply as Record<string, unknown>)?.id ?? '') ||
           undefined;
 
-        const channel = await resolveInboundChannel(deps.db, phoneNumberId, from, textBody);
+        const channel = await resolveInboundChannel(deps.db, phoneNumberId, from, textBody, interactiveId);
         if (channel) {
           await handleFsmTurn(deps.db, deps.adapter, channel, {
             wamid,
@@ -190,6 +190,9 @@ export async function handleEmbeddedSignupConnect(req: AuthenticatedRequest, res
     waba_id: waba_id ?? null,
     display_phone: display_phone ?? null,
     connection_status: 'CONNECTED',
+    whatsapp_verified: true,
+    whatsapp_verified_at: new Date().toISOString(),
+    bot_enabled: true,
     waba_access_token_enc: `\\x${cipher.toString('hex')}`,
     waba_token_iv: `\\x${iv.toString('hex')}`,
     waba_token_tag: `\\x${tag.toString('hex')}`,

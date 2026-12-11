@@ -3,8 +3,13 @@ import { getBogotaIsoWeekKey, resolveBarberEntitlement } from '../../shared';
 import { getEnv } from '../../config/env';
 import { createTenantClient, getVerifiedWorkerServiceClient } from '../../database/supabase';
 import { WhatsAppCloudAdapter } from '../whatsapp/cloud.adapter';
+import { MAX_INTERACTIVE_BODY_LENGTH, normalizeColombiaWaId, renderBotTemplate, sanitizeBotTemplateInput } from '../whatsapp/templates';
 
-const pendingOtpStore = new Map<string, { code: string; expiresAt: number }>();
+const OTP_MAX_ATTEMPTS = 5;
+
+function hashOtpCode(barberId: string, code: string): string {
+  return crypto.createHash('sha256').update(`${barberId}:${code}`).digest('hex');
+}
 
 function slugifyShopName(name: string): string {
   const base = name
@@ -126,7 +131,9 @@ export async function getBarberProfileAndQuota(accessToken: string, barberId: st
 
   const { data: channel } = await db
     .from('barber_whatsapp_channels')
-    .select('mode, connection_status, display_phone, monthly_utility_count, utility_billing_month')
+    .select(
+      'mode, connection_status, display_phone, monthly_utility_count, utility_billing_month, whatsapp_verified, verified_phone_e164, whatsapp_verified_at, bot_enabled, welcome_message, booking_confirmation_message, handoff_message'
+    )
     .eq('barber_id', barberId)
     .maybeSingle();
 
@@ -161,17 +168,73 @@ export async function getBarberProfileAndQuota(accessToken: string, barberId: st
 export async function updateBarberSettings(
   accessToken: string,
   barberId: string,
-  patch: Partial<{ display_name: string; shop_name: string; public_phone: string; work_schedule: Record<string, unknown> }>
+  rawPatch: Record<string, unknown>
 ) {
   const db = createTenantClient(accessToken);
-  const { data, error } = await db
-    .from('barbers')
-    .update(patch)
-    .eq('id', barberId)
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
+  const serviceDb = getVerifiedWorkerServiceClient();
+
+  const barberPatch: Record<string, unknown> = {};
+  if (typeof rawPatch.display_name === 'string') barberPatch.display_name = rawPatch.display_name.trim();
+  if (typeof rawPatch.shop_name === 'string') barberPatch.shop_name = rawPatch.shop_name.trim();
+  if (typeof rawPatch.public_phone === 'string') barberPatch.public_phone = rawPatch.public_phone.trim();
+  if (rawPatch.work_schedule && typeof rawPatch.work_schedule === 'object' && !Array.isArray(rawPatch.work_schedule)) {
+    barberPatch.work_schedule = rawPatch.work_schedule;
+  }
+
+  const channelPatch: Record<string, unknown> = {};
+  if (typeof rawPatch.bot_enabled === 'boolean') channelPatch.bot_enabled = rawPatch.bot_enabled;
+  if ('welcome_message' in rawPatch) channelPatch.welcome_message = sanitizeBotTemplateInput(rawPatch.welcome_message);
+  if ('booking_confirmation_message' in rawPatch) {
+    channelPatch.booking_confirmation_message = sanitizeBotTemplateInput(rawPatch.booking_confirmation_message);
+  }
+  if ('handoff_message' in rawPatch) channelPatch.handoff_message = sanitizeBotTemplateInput(rawPatch.handoff_message);
+
+  if (typeof barberPatch.public_phone === 'string') {
+    const newE164 = normalizeColombiaWaId(barberPatch.public_phone);
+    const { data: existingChannel } = await serviceDb
+      .from('barber_whatsapp_channels')
+      .select('verified_phone_e164')
+      .eq('barber_id', barberId)
+      .maybeSingle();
+
+    const oldE164 = existingChannel?.verified_phone_e164;
+    if (oldE164 && oldE164 !== newE164) {
+      await serviceDb
+        .from('shared_channel_routes')
+        .delete()
+        .eq('client_wa_id', oldE164)
+        .eq('barber_id', barberId);
+      channelPatch.whatsapp_verified = false;
+      channelPatch.verified_phone_e164 = null;
+    }
+  }
+
+  let updatedBarber = null;
+  if (Object.keys(barberPatch).length > 0) {
+    const { data, error } = await db
+      .from('barbers')
+      .update(barberPatch)
+      .eq('id', barberId)
+      .select()
+      .single();
+    if (error) throw error;
+    updatedBarber = data;
+  } else {
+    const { data, error } = await db.from('barbers').select().eq('id', barberId).single();
+    if (error) throw error;
+    updatedBarber = data;
+  }
+
+  if (Object.keys(channelPatch).length > 0) {
+    channelPatch.updated_at = new Date().toISOString();
+    const { error: chErr } = await serviceDb
+      .from('barber_whatsapp_channels')
+      .update(channelPatch)
+      .eq('barber_id', barberId);
+    if (chErr) throw chErr;
+  }
+
+  return updatedBarber;
 }
 
 export async function recordBarberConsent(
@@ -196,11 +259,24 @@ export async function sendVerificationCode(
   target: string
 ): Promise<{ sent: boolean; channel: string }> {
   const env = getEnv();
+  const serviceDb = getVerifiedWorkerServiceClient();
   const code = String(crypto.randomInt(100000, 999999));
-  pendingOtpStore.set(`${barberId}:${channel}`, {
-    code,
-    expiresAt: Date.now() + 10 * 60_000,
+  const targetNormalized =
+    channel === 'whatsapp' ? normalizeColombiaWaId(target) : target.trim().toLowerCase();
+
+  if (!targetNormalized) {
+    throw new Error('INVALID_TARGET');
+  }
+
+  const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+  const { error: challengeErr } = await serviceDb.from('verification_challenges').insert({
+    barber_id: barberId,
+    channel,
+    target_normalized: targetNormalized,
+    code_hash: hashOtpCode(barberId, code),
+    expires_at: expiresAt,
   });
+  if (challengeErr) throw challengeErr;
 
   if (channel === 'email') {
     if (!env.RESEND_API_KEY) {
@@ -214,7 +290,7 @@ export async function sendVerificationCode(
       },
       body: JSON.stringify({
         from: 'FAMILIA 1969 <noreply@familia1969.com>',
-        to: [target],
+        to: [targetNormalized],
         subject: `Tu código de verificación FAMILIA 1969: ${code}`,
         html: `<p>Tu código de verificación es: <strong>${code}</strong>. Expira en 10 minutos.</p>`,
       }),
@@ -230,30 +306,144 @@ export async function sendVerificationCode(
     throw new Error('WHATSAPP_PROVIDER_NOT_CONFIGURED');
   }
   const adapter = new WhatsAppCloudAdapter();
-  const normalizedPhone = target.replace(/\D/g, '');
-  const waTarget = normalizedPhone.startsWith('57') ? normalizedPhone : `57${normalizedPhone}`;
   await adapter.sendText(
     env.PLATFORM_SHARED_WA_PHONE_ID,
     env.META_SYSTEM_USER_TOKEN,
-    waTarget,
+    targetNormalized,
     `Tu código de verificación FAMILIA 1969 es: ${code}. Expira en 10 minutos.`
   );
   return { sent: true, channel };
 }
 
-export function confirmVerificationCode(
+export async function confirmVerificationCode(
   barberId: string,
   channel: 'email' | 'whatsapp',
   code: string
-): boolean {
-  const key = `${barberId}:${channel}`;
-  const record = pendingOtpStore.get(key);
-  if (!record || record.expiresAt < Date.now()) {
-    return false;
+): Promise<{ verified: boolean; botEnabled?: boolean; welcomeSent?: boolean }> {
+  const serviceDb = getVerifiedWorkerServiceClient();
+  const nowIso = new Date().toISOString();
+
+  const { data: challenge } = await serviceDb
+    .from('verification_challenges')
+    .select('id, target_normalized, code_hash, attempts')
+    .eq('barber_id', barberId)
+    .eq('channel', channel)
+    .is('consumed_at', null)
+    .gt('expires_at', nowIso)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!challenge || challenge.attempts >= OTP_MAX_ATTEMPTS) {
+    return { verified: false };
   }
-  if (record.code !== code.trim()) {
-    return false;
+
+  const candidateHash = Buffer.from(hashOtpCode(barberId, code.trim()), 'utf8');
+  const storedHash = Buffer.from(challenge.code_hash, 'utf8');
+  const matches =
+    candidateHash.length === storedHash.length && crypto.timingSafeEqual(candidateHash, storedHash);
+
+  if (!matches) {
+    await serviceDb
+      .from('verification_challenges')
+      .update({ attempts: challenge.attempts + 1 })
+      .eq('id', challenge.id);
+    return { verified: false };
   }
-  pendingOtpStore.delete(key);
-  return true;
+
+  const { data: consumed } = await serviceDb
+    .from('verification_challenges')
+    .update({ consumed_at: nowIso })
+    .eq('id', challenge.id)
+    .is('consumed_at', null)
+    .select('id')
+    .maybeSingle();
+
+  if (!consumed) {
+    return { verified: false };
+  }
+
+  if (channel !== 'whatsapp') {
+    return { verified: true };
+  }
+
+  const verifiedAt = new Date().toISOString();
+  await serviceDb
+    .from('barber_whatsapp_channels')
+    .upsert({
+      barber_id: barberId,
+      whatsapp_verified: true,
+      verified_phone_e164: challenge.target_normalized,
+      whatsapp_verified_at: verifiedAt,
+      bot_enabled: true,
+      updated_at: verifiedAt,
+    });
+
+  await serviceDb.from('shared_channel_routes').upsert({
+    client_wa_id: challenge.target_normalized,
+    barber_id: barberId,
+    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+  });
+
+  const env = getEnv();
+  let welcomeSent = false;
+  if (env.META_SYSTEM_USER_TOKEN && env.PLATFORM_SHARED_WA_PHONE_ID) {
+    try {
+      const [{ data: barber }, { data: ch }, { data: services }] = await Promise.all([
+        serviceDb.from('barbers').select('display_name, shop_name').eq('id', barberId).maybeSingle(),
+        serviceDb.from('barber_whatsapp_channels').select('welcome_message').eq('barber_id', barberId).maybeSingle(),
+        serviceDb
+          .from('services')
+          .select('id, name, price_cop, duration_minutes')
+          .eq('barber_id', barberId)
+          .eq('is_active', true)
+          .limit(10),
+      ]);
+
+      const adapter = new WhatsAppCloudAdapter();
+      const shopName = barber?.shop_name ?? 'tu barbería';
+      const displayName = barber?.display_name ?? 'Barbero';
+
+      if (services && services.length > 0) {
+        await serviceDb.from('whatsapp_sessions').upsert({
+          barber_id: barberId,
+          client_wa_id: challenge.target_normalized,
+          fsm_state: 'SELECTING_SERVICE',
+          draft_payload: {},
+          last_interaction_at: verifiedAt,
+        });
+        const welcomeBody = renderBotTemplate(
+          ch?.welcome_message ?? null,
+          '¡Bot activado en {barberia}! Hola {cliente}, ya puedes probar tu bot aquí mismo. Selecciona un servicio:',
+          { cliente: displayName, barberia: shopName },
+          MAX_INTERACTIVE_BODY_LENGTH
+        );
+        await adapter.sendListMenu(
+          env.PLATFORM_SHARED_WA_PHONE_ID,
+          env.META_SYSTEM_USER_TOKEN,
+          challenge.target_normalized,
+          welcomeBody,
+          'Ver servicios',
+          services.map((s) => ({
+            id: `SVC:${s.id}`,
+            title: s.name,
+            description: `$${Number(s.price_cop).toLocaleString('es-CO')} COP · ${s.duration_minutes} min`,
+          }))
+        );
+      } else {
+        await adapter.sendText(
+          env.PLATFORM_SHARED_WA_PHONE_ID,
+          env.META_SYSTEM_USER_TOKEN,
+          challenge.target_normalized,
+          `¡Listo! Tu bot de ${shopName} ya está activo. Agrega al menos un servicio en tu panel para que los clientes puedan agendar.`
+        );
+      }
+      welcomeSent = true;
+    } catch {
+      // Verification succeeded even if Meta 24h window blocks proactive welcome
+      welcomeSent = false;
+    }
+  }
+
+  return { verified: true, botEnabled: true, welcomeSent };
 }

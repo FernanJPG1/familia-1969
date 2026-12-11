@@ -8,7 +8,24 @@ import {
   processMetaWebhookPayload,
   verifyMetaWebhookSignature,
 } from '../apps/barber-platform/src/modules/whatsapp/webhook.controller';
+import {
+  renderBotTemplate,
+  sanitizeBotTemplateInput,
+} from '../apps/barber-platform/src/modules/whatsapp/templates';
 import { WhatsAppCloudAdapter } from '../apps/barber-platform/src/modules/whatsapp/cloud.adapter';
+
+const baseChannel = {
+  barberId: 'b1',
+  shopName: 'Barberia 1969',
+  publicPhone: '3001234567',
+  mode: 'SHARED_PLATFORM' as const,
+  replyPhoneNumberId: 'shared-1',
+  replyAccessToken: 'tok',
+  botEnabled: true,
+  welcomeMessage: null,
+  bookingConfirmationMessage: null,
+  handoffMessage: null,
+};
 
 describe('WhatsApp mediator, webhook security, and FSM', () => {
   it('verifies X-Hub-Signature-256 and rejects tampered payloads', () => {
@@ -62,14 +79,7 @@ describe('WhatsApp mediator, webhook security, and FSM', () => {
   });
 
   it('builds channel-aware QUOTA_HANDOFF replies and handles PARAR opt-out', async () => {
-    const sharedReply = buildQuotaHandoffReply({
-      barberId: 'b1',
-      shopName: 'Barberia 1969',
-      publicPhone: '3001234567',
-      mode: 'SHARED_PLATFORM',
-      replyPhoneNumberId: 'shared-1',
-      replyAccessToken: 'tok',
-    });
+    const sharedReply = buildQuotaHandoffReply(baseChannel);
     expect(sharedReply).toContain('https://wa.me/573001234567');
     expect(sharedReply).not.toContain('tel:');
 
@@ -88,14 +98,7 @@ describe('WhatsApp mediator, webhook security, and FSM', () => {
     const res = await handleFsmTurn(
       db,
       adapter,
-      {
-        barberId: 'b1',
-        shopName: 'Barberia 1969',
-        publicPhone: '3001234567',
-        mode: 'SHARED_PLATFORM',
-        replyPhoneNumberId: 'shared-1',
-        replyAccessToken: 'tok',
-      },
+      baseChannel,
       {
         wamid: 'w-in-1',
         clientWaId: '573009998877',
@@ -106,5 +109,115 @@ describe('WhatsApp mediator, webhook security, and FSM', () => {
     expect(res.action).toBe('OPT_OUT');
     expect(upsertClientMock).toHaveBeenCalledOnce();
     expect(sendTextMock).toHaveBeenCalledOnce();
+  });
+
+  it('renders preset templates safely, falls back when blank, and enforces length caps', () => {
+    expect(
+      renderBotTemplate(null, 'Hola {cliente} de {barberia}', {
+        cliente: 'Juan',
+        barberia: 'Quiron',
+      })
+    ).toBe('Hola Juan de Quiron');
+
+    expect(
+      renderBotTemplate(
+        'Bienvenido {cliente} a {barberia} ($& test)',
+        'fallback',
+        { cliente: '{barberia}', barberia: 'Quiron' },
+        50
+      )
+    ).toBe('Bienvenido {barberia} a Quiron ($& test)');
+
+    expect(sanitizeBotTemplateInput('   ')).toBeNull();
+    expect(() => sanitizeBotTemplateInput('a'.repeat(501))).toThrow('TEMPLATE_TOO_LONG');
+  });
+
+  it('respects botEnabled = false per channel mode and renders custom welcome/confirmation messages', async () => {
+    const sentPayloads: Array<Record<string, unknown>> = [];
+    const adapter = new WhatsAppCloudAdapter({
+      postMessage: async (_p, _t, payload) => {
+        sentPayloads.push(payload);
+        return 'wamid-out';
+      },
+    });
+
+    const dbPaused = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({ maybeSingle: async () => ({ data: null }) }),
+          }),
+        }),
+      }),
+    } as never;
+
+    const dedicatedPaused = await handleFsmTurn(
+      dbPaused,
+      adapter,
+      { ...baseChannel, mode: 'DEDICATED_COEXISTENCE', botEnabled: false },
+      { wamid: 'w1', clientWaId: '573001112233', clientName: 'Ana', textBody: 'Hola' }
+    );
+    expect(dedicatedPaused.action).toBe('PAUSED_SKIP');
+    expect(sentPayloads).toHaveLength(0);
+
+    const sharedPaused = await handleFsmTurn(
+      dbPaused,
+      adapter,
+      {
+        ...baseChannel,
+        botEnabled: false,
+        handoffMessage: 'Hola {cliente}, escríbenos directo: {enlace}',
+      },
+      { wamid: 'w2', clientWaId: '573001112233', clientName: 'Ana', textBody: 'Hola' }
+    );
+    expect(sharedPaused.action).toBe('BOT_DISABLED_HANDOFF');
+    expect((sentPayloads[0].text as { body: string }).body).toBe(
+      'Hola Ana, escríbenos directo: https://wa.me/573001234567'
+    );
+
+    const dbBooking = {
+      from: (table: string) => {
+        if (table === 'whatsapp_sessions') {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: {
+                      fsm_state: 'SELECTING_SLOT',
+                      draft_payload: { serviceId: 'svc-1', serviceName: 'Corte Clásico' },
+                      bot_paused_until: null,
+                    },
+                  }),
+                }),
+              }),
+            }),
+            upsert: async () => ({ error: null }),
+          };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      },
+      rpc: async () => ({ data: { ok: true, appointment_id: 'apt-1' } }),
+    } as never;
+
+    const booked = await handleFsmTurn(
+      dbBooking,
+      adapter,
+      {
+        ...baseChannel,
+        bookingConfirmationMessage: 'Confirmado {cliente}: {servicio} en {barberia} ({hora}).',
+      },
+      {
+        wamid: 'w3',
+        clientWaId: '573001112233',
+        clientName: 'Ana',
+        textBody: '',
+        interactiveId: 'SLOT:2026-12-10T20:00:00.000Z',
+      }
+    );
+    expect(booked.action).toBe('BOOKED');
+    const confirmText = (sentPayloads[1].text as { body: string }).body;
+    expect(confirmText).toContain('Confirmado Ana: Corte Clásico en Barberia 1969');
+    expect(confirmText).toContain('PARAR.');
   });
 });
